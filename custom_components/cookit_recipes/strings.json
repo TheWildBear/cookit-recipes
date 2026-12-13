@@ -8,7 +8,16 @@
           "share_url": "Recipe share link (optional)"
         },
         "data_description": {
-          "share_url": "A public https://home-connect.recipes/... link. Leave empty to start with an empty library."
+          "share_url": "A public home-connect.recipes share link. Leave empty to start with an empty library."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Cookit Recipes",
+        "data": {
+          "exclude_water": "Exclude water from shopping lists"
+        },
+        "data_description": {
+          "exclude_water": "Remove entries such as \"800 ml Wasser\" because tap water is usually not bought."
         }
       }
     },
@@ -24,19 +33,6 @@
     "step": {
       "init": {
         "title": "Cookit Recipes options",
-        "data": {
-          "exclude_water": "Exclude water from shopping lists"
-        },
-        "data_description": {
-          "exclude_water": "Remove entries such as \"800 ml Wasser\" because tap water is usually not bought."
-        }
-      }
-    }
-  },
-  "reconfigure": {
-    "step": {
-      "reconfigure": {
-        "title": "Reconfigure Cookit Recipes",
         "data": {
           "exclude_water": "Exclude water from shopping lists"
         },
@@ -66,7 +62,7 @@
       "fields": {
         "url": {
           "name": "Share link",
-          "description": "Public https://home-connect.recipes/... link."
+          "description": "Public home-connect.recipes share link."
         }
       }
     },
