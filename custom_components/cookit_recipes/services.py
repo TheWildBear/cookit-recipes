@@ -17,12 +17,15 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.issue_registry import async_delete_issue
+from homeassistant.util import dt as dt_util
 
 from .api import InvalidRecipeUrl, RecipeError, async_fetch_recipe
 from .const import (
     CONF_APPLIANCE,
     CONF_EXCLUDE_INGREDIENTS,
     CONF_EXCLUDE_WATER,
+    CONF_NOTIFY_ENABLED,
+    CONF_NOTIFY_TARGETS,
     DEFAULT_APPLIANCE,
     DEFAULT_EXCLUDE_INGREDIENTS,
     DEFAULT_EXCLUDE_WATER,
@@ -30,12 +33,14 @@ from .const import (
     EVENT_RECIPE_DETECTED,
     EVENT_RECIPE_IMPORTED,
     ISSUE_INITIAL_IMPORT,
+    MISSING_VARIANT_LIMIT,
     SERVICE_EXPORT_DATA,
     SERVICE_GET_RECIPE,
     SERVICE_GET_SHOPPING_LIST,
     SERVICE_IMPORT_DATA,
     SERVICE_IMPORT_RECIPE,
     SERVICE_LIST_RECIPES,
+    SERVICE_NOTIFY_MISSING_VARIANTS,
     SERVICE_REFRESH_ALL,
     SERVICE_REFRESH_RECIPE,
     SERVICE_REMOVE_RECIPE,
@@ -44,7 +49,7 @@ from .const import (
 )
 from .coordinator import CookitRecipesCoordinator
 from .models import RecipeRecord
-from .notifications import async_notify_import
+from .notifications import async_notify_import, async_notify_missing_variant
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -279,6 +284,76 @@ async def _async_get_shopping_list(call: ServiceCall) -> ServiceResponse:
     )
 
 
+async def async_notify_missing_variants_batch(
+    hass: HomeAssistant, entry: Any, coordinator: CookitRecipesCoordinator
+) -> dict[str, Any]:
+    """Send up to ten reminders or one persistent summary."""
+    options = entry.options
+    appliance = str(options.get(CONF_APPLIANCE, DEFAULT_APPLIANCE))
+    missing = [
+        record
+        for record in coordinator.store.recipes.values()
+        if not record.variants.get(appliance)
+    ]
+    missing.sort(key=lambda record: (record.variant_reminder_at or "", record.name.casefold()))
+    if not missing:
+        return {
+            "sent": 0,
+            "missing_total": 0,
+            "reminded_total": 0,
+            "persistent": False,
+        }
+
+    unreminded = [record for record in missing if not record.variant_reminder_at]
+    batch = unreminded[:MISSING_VARIANT_LIMIT]
+    if not batch:
+        batch = missing[:MISSING_VARIANT_LIMIT]
+
+    if options.get(CONF_NOTIFY_ENABLED, False) and options.get(CONF_NOTIFY_TARGETS):
+        sent = 0
+        now = dt_util.utcnow().isoformat()
+        for record in batch:
+            if await async_notify_missing_variant(hass, options, record):
+                record.variant_reminder_at = now
+                sent += 1
+        if sent:
+            await coordinator.async_save()
+            return {
+                "sent": sent,
+                "missing_total": len(missing),
+                "reminded_total": sum(
+                    1 for record in missing if record.variant_reminder_at
+                ),
+                "persistent": False,
+            }
+
+    names = ", ".join(record.name for record in missing)
+    await hass.services.async_call(
+        "persistent_notification",
+        "create",
+        {
+            "notification_id": "cookit_missing_variants",
+            "title": f"{len(missing)} Rezepte ohne Variante",
+            "message": (
+                "In der Home-Connect-App öffnen und an den Cookit senden:\n\n"
+                f"{names}"
+            ),
+        },
+        blocking=False,
+    )
+    return {
+        "sent": 0,
+        "missing_total": len(missing),
+        "reminded_total": sum(1 for record in missing if record.variant_reminder_at),
+        "persistent": True,
+    }
+
+
+async def _async_notify_missing_variants(call: ServiceCall) -> ServiceResponse:
+    entry, coordinator = get_entry_and_coordinator(call.hass)
+    return await async_notify_missing_variants_batch(call.hass, entry, coordinator)
+
+
 async def _async_refresh_recipe(call: ServiceCall) -> ServiceResponse:
     hass = call.hass
     _entry, coordinator = get_entry_and_coordinator(hass)
@@ -428,6 +503,12 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _async_get_shopping_list,
         schema=SCHEMA_GET_SHOPPING_LIST,
         supports_response=SupportsResponse.ONLY,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_NOTIFY_MISSING_VARIANTS,
+        _async_notify_missing_variants,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     services.async_register(
         DOMAIN,

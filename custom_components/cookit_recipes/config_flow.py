@@ -40,6 +40,7 @@ from .const import (
     NAME,
 )
 from .coordinator import CookitRecipesCoordinator
+from .services import async_notify_missing_variants_batch
 
 OPTIONS_SCHEMA = vol.Schema(
     {
@@ -126,12 +127,19 @@ class CookitRecipesOptionsFlow(OptionsFlow):
     _batch_updated: int = 0
     _batch_errors: list[str] | None = None
     _remove_name: str | None = None
+    _missing_result: dict[str, Any] | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the options menu."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["settings", "add_recipe", "add_recipes", "remove_recipe"],
+            menu_options=[
+                "settings",
+                "add_recipe",
+                "add_recipes",
+                "remove_recipe",
+                "missing_variants",
+            ],
         )
 
     async def async_step_settings(
@@ -423,6 +431,66 @@ class CookitRecipesOptionsFlow(OptionsFlow):
             step_id="remove_done",
             menu_options=["remove_recipe", "finish"],
             description_placeholders={"name": self._remove_name or ""},
+        )
+
+    async def async_step_missing_variants(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Send reminders for recipes without a variant."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if not isinstance(coordinator, CookitRecipesCoordinator):
+            return self.async_abort(reason="not_loaded")
+        appliance = str(
+            self.config_entry.options.get(CONF_APPLIANCE, DEFAULT_APPLIANCE)
+        )
+        missing = [
+            record
+            for record in coordinator.store.recipes.values()
+            if not record.variants.get(appliance)
+        ]
+        if not missing:
+            return self.async_abort(reason="no_missing_variants")
+        if user_input is not None:
+            if not user_input.get("confirm"):
+                return self.async_show_form(
+                    step_id="missing_variants",
+                    data_schema=vol.Schema(
+                        {vol.Required("confirm", default=False): cv.boolean}
+                    ),
+                    errors={"base": "not_confirmed"},
+                    description_placeholders={
+                        "count": str(len(missing)),
+                        "limit": str(min(len(missing), 10)),
+                    },
+                )
+            self._missing_result = await async_notify_missing_variants_batch(
+                self.hass, self.config_entry, coordinator
+            )
+            return await self.async_step_missing_done()
+        return self.async_show_form(
+            step_id="missing_variants",
+            data_schema=vol.Schema(
+                {vol.Required("confirm", default=False): cv.boolean}
+            ),
+            description_placeholders={
+                "count": str(len(missing)),
+                "limit": str(min(len(missing), 10)),
+            },
+        )
+
+    async def async_step_missing_done(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the reminder result and offer another run."""
+        result = self._missing_result or {}
+        return self.async_show_menu(
+            step_id="missing_done",
+            menu_options=["missing_variants", "finish"],
+            description_placeholders={
+                "sent": str(result.get("sent", 0)),
+                "missing": str(result.get("missing_total", 0)),
+                "mode": "persistent" if result.get("persistent") else "push",
+            },
         )
 
     async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

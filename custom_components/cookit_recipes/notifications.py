@@ -29,14 +29,14 @@ async def async_notify_import(
     record: RecipeRecord,
     *,
     created: bool,
-) -> None:
+) -> bool:
     """Send a normal notification after a successful service import."""
     if not options.get(CONF_NOTIFY_ENABLED, DEFAULT_NOTIFY_ENABLED):
-        return
+        return False
     if not options.get(CONF_NOTIFY_ON_IMPORT, DEFAULT_NOTIFY_ON_IMPORT):
-        return
+        return False
     action = "importiert" if created else "aktualisiert"
-    await _async_notify(
+    return await _async_notify(
         hass,
         options,
         "Cookit-Rezept importiert",
@@ -49,13 +49,13 @@ async def async_notify_unknown(
     options: Mapping[str, Any],
     source_id: str,
     variant_id: str,
-) -> None:
+) -> bool:
     """Send a normal notification for an unknown recipe detection."""
     if not options.get(CONF_NOTIFY_ENABLED, DEFAULT_NOTIFY_ENABLED):
-        return
+        return False
     if not options.get(CONF_NOTIFY_ON_UNKNOWN, DEFAULT_NOTIFY_ON_UNKNOWN):
-        return
-    await _async_notify(
+        return False
+    return await _async_notify(
         hass,
         options,
         "Neues Cookit-Rezept erkannt",
@@ -68,25 +68,56 @@ async def async_notify_unknown(
     )
 
 
+async def async_notify_missing_variant(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    record: RecipeRecord,
+) -> bool:
+    """Send one actionable notification for a recipe without a variant."""
+    return await _async_notify(
+        hass,
+        options,
+        f"{record.name}: Variante fehlt",
+        (
+            "Der Cookit braucht ContentSourceId UND ContentVariantId. "
+            "Tippen öffnet das Rezept in der Home-Connect-App; von dort an den "
+            "Cookit senden. Die automatische Erfassung speichert die Variante."
+        ),
+        extra_data={
+            "clickAction": record.app_link,
+            "notification_icon": "mdi:link-variant",
+            "tag": f"cookit-variante-{record.source_id}",
+        },
+    )
+
+
 async def _async_notify(
     hass: HomeAssistant,
     options: Mapping[str, Any],
     title: str,
     message: str,
-) -> None:
+    *,
+    extra_data: Mapping[str, Any] | None = None,
+) -> bool:
     targets = options.get(CONF_NOTIFY_TARGETS) or []
     if not isinstance(targets, (list, tuple)):
-        return
+        return False
+    sent = False
     for target in targets:
         if not isinstance(target, str) or "." not in target:
             continue
         domain, service = target.split(".", 1)
+        data: dict[str, Any] = {"title": title, "message": message}
+        if extra_data:
+            data.update(extra_data)
         try:
             await hass.services.async_call(
                 domain,
                 service,
-                {"title": title, "message": message},
+                data,
                 blocking=False,
             )
+            sent = True
         except (HomeAssistantError, ServiceNotFound) as err:
             _LOGGER.warning("Notification target %s failed: %s", target, err)
+    return sent

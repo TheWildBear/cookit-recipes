@@ -36,7 +36,8 @@
           "settings": "Einstellungen",
           "add_recipe": "Rezeptlink hinzufügen",
           "add_recipes": "Mehrere Links importieren",
-          "remove_recipe": "Rezept entfernen"
+          "remove_recipe": "Rezept entfernen",
+          "missing_variants": "Fehlende Varianten melden"
         }
       },
       "settings": {
@@ -129,6 +130,24 @@
           "remove_recipe": "Weiteres Rezept entfernen",
           "finish": "Fertig"
         }
+      },
+      "missing_variants": {
+        "title": "Fehlende Varianten melden",
+        "description": "Es fehlen {count} Rezepte ohne Variante. Es werden maximal {limit} Einzelnachrichten gesendet; für weitere erneut starten.",
+        "data": {
+          "confirm": "Ja, jetzt senden"
+        },
+        "data_description": {
+          "confirm": "Sendet die Benachrichtigungen."
+        }
+      },
+      "missing_done": {
+        "title": "Varianten-Erinnerungen gesendet",
+        "description": "Gesendet: {sent} von {missing} · Modus: {mode}. Für die nächsten erneut starten.",
+        "menu_options": {
+          "missing_variants": "Nächste melden",
+          "finish": "Fertig"
+        }
       }
     },
     "error": {
@@ -144,7 +163,8 @@
     "abort": {
       "not_loaded": "Die Rezeptbibliothek ist nicht geladen.",
       "no_recipes": "Die Rezeptbibliothek ist leer.",
-      "unknown_recipe": "Das Rezept ist nicht mehr in der Bibliothek."
+      "unknown_recipe": "Das Rezept ist nicht mehr in der Bibliothek.",
+      "no_missing_variants": "Alle Rezepte haben bereits eine Variante."
     }
   },
   "entity": {
@@ -272,6 +292,10 @@
     "refresh_all": {
       "name": "Alle Rezepte aktualisieren",
       "description": "Lädt alle Rezepte mit gespeicherter Freigabeseite neu. Rezepte ohne Link werden übersprungen."
+    },
+    "notify_missing_variants": {
+      "name": "Fehlende Varianten melden",
+      "description": "Sendet bis zu 10 Einzelnachrichten mit App-Link für Rezepte ohne Variante; bei deaktivierten Benachrichtigungen eine persistente Sammelnachricht."
     }
   },
   "exceptions": {

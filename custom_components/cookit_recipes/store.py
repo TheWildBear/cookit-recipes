@@ -124,6 +124,7 @@ class RecipeStore:
         if existing is not None:
             record.imported_at = existing.imported_at or now
             record.updated_at = now
+            record.variant_reminder_at = existing.variant_reminder_at
             if not record.variants:
                 record.variants = dict(existing.variants)
             self._recipes[record.source_id] = record

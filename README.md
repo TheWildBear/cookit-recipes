@@ -35,18 +35,31 @@ the final confirmation always happens on the appliance.
   all recipes, remove recipes with confirmation.
 - **Optional normal notifications:** choose any available `notify.*` target
   from a scanned list; failures stay as persistent Home Assistant notifications.
+- **Missing-variant reminders:** send up to 10 actionable app-link notifications
+  for recipes still without a variant; a persistent summary is used when
+  notifications are off.
 - **Works with any device integration:** the library is decoupled; it only
   exposes data and actions. Your automations decide how a recipe gets to the
   Cookit.
 
 ## Installation
 
-### HACS
+### Marketplace (recommended, HA 2026.11+)
 
-1. In HACS, open **Integrations** → **Custom repositories**.
-2. Add `https://github.com/TheWildBear/cookit-recipes` as an **Integration**.
-3. Install **Cookit Recipes** and restart Home Assistant.
-4. Go to **Settings → Devices & services → Add integration → Cookit Recipes**.
+The Marketplace replaced HACS and ships with Home Assistant.
+
+1. Open **Settings → Marketplace**.
+2. On first use, read the community notice and accept it.
+3. Select **Add from link**, enter `https://github.com/TheWildBear/cookit-recipes`
+   and approve the GitHub device sign-in.
+4. Open the repository and select **Install**.
+5. The setup flow opens directly; finish it there. A new installation does not
+   need a restart, updates may.
+
+The repository is not yet in the catalog, so it has to be added from the link
+once. On Home Assistant 2026.10 or older, use HACS instead: **HACS →
+Integrations → Custom repositories → Integration**, install, restart, then add
+the integration under Settings.
 
 ### Manual
 
@@ -75,8 +88,8 @@ import, choose **Next link** or **Finish**.
 | Automatic capture | options | Source/variant sensors and appliance key; disabled by default. |
 | Notifications | options | Enable, choose scanned `notify.*` targets, choose import/unknown events. |
 
-The options menu also contains **Add recipe link**, **Import several links** and
-**Remove recipe**. All details are in [docs/GUIDE.md](docs/GUIDE.md).
+The options menu also contains **Add recipe link**, **Import several links**,
+**Remove recipe** and **Notify missing variants**. All details are in [docs/GUIDE.md](docs/GUIDE.md).
 
 You can change the option later via **Configure** or the reconfigure flow. No
 credentials are stored.
@@ -163,6 +176,14 @@ confirmation step.
 
 Reload one recipe or every recipe that has a stored share URL. Recipes without
 a URL are skipped. No automatic interval.
+
+### `cookit_recipes.notify_missing_variants`
+
+Sends up to **10 individual** notifications with the recipe's app link for
+recipes that still have no variant. Each notification opens the recipe directly
+in the Home Connect app. The next run continues with recipes that were never or
+least recently reminded. When notifications are disabled or unreachable, a
+persistent summary listing all missing recipes is created instead.
 
 ### `cookit_recipes.export_data` / `cookit_recipes.import_data`
 
@@ -368,8 +389,9 @@ ingredient text.
 
 The integration follows the Home Assistant integration quality scale as its
 design bar; see `custom_components/cookit_recipes/quality_scale.yaml` for every
-rule and the reasons for exemptions. It is distributed via HACS because
-ADR-0004 does not allow new core integrations that scrape websites.
+rule and the reasons for exemptions. It is distributed via the Marketplace
+because ADR-0004 does not allow new core integrations that scrape websites. The
+Marketplace still uses the HACS catalog, `hacs.json` and the HACS action.
 
 ## License
 

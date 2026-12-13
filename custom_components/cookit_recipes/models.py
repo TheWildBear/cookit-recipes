@@ -72,6 +72,7 @@ class RecipeRecord:
     language: str | None = None
     image: str | None = None
     variants: dict[str, str] = field(default_factory=dict)
+    variant_reminder_at: str = ""
     imported_at: str = ""
     updated_at: str = ""
 
@@ -91,6 +92,7 @@ class RecipeRecord:
             "language": self.language,
             "image": self.image,
             "variants": dict(self.variants),
+            "variant_reminder_at": self.variant_reminder_at,
             "imported_at": self.imported_at,
             "updated_at": self.updated_at,
         }
@@ -117,6 +119,7 @@ class RecipeRecord:
             language=_optional_str(data, "language"),
             image=_optional_str(data, "image"),
             variants=_variant_map(data.get("variants")),
+            variant_reminder_at=_optional_str(data, "variant_reminder_at") or "",
             imported_at=_optional_str(data, "imported_at") or "",
             updated_at=_optional_str(data, "updated_at") or "",
         )

@@ -40,14 +40,21 @@ The Cookit always asks for confirmation on its display.
 
 ## 3. Installation
 
-### HACS (recommended)
+### Marketplace (recommended, Home Assistant 2026.11+)
 
-1. Open **HACS → Integrations**.
-2. Open the three-dot menu → **Custom repositories**.
-3. Add `https://github.com/TheWildBear/cookit-recipes` and choose **Integration**.
-4. Install **Cookit Recipes**.
-5. Restart Home Assistant.
-6. Go to **Settings → Devices & services → Add integration → Cookit Recipes**.
+The Marketplace replaced HACS and ships with Home Assistant.
+
+1. Open **Settings → Marketplace**.
+2. Accept the community notice on first use.
+3. Select **Add from link**, enter `https://github.com/TheWildBear/cookit-recipes`
+   and approve the GitHub device sign-in.
+4. Open the repository and select **Install**.
+5. The setup flow opens directly. Finish it; a new installation needs no
+   restart, updates may.
+
+The repository is not yet in the catalog, so add it from the link once. On Home
+Assistant 2026.10 or older, use HACS: **HACS → Integrations → Custom
+repositories**, install, restart, then add the integration.
 
 ### Manual
 
@@ -82,6 +89,7 @@ The menu contains:
 - **Add recipe link**
 - **Import several links**
 - **Remove recipe**
+- **Notify missing variants**
 
 ### Settings reference
 
@@ -170,6 +178,20 @@ sequence:
 
 Add an entities card with the helper and a button that calls
 `script.cookit_rezept_link_importieren`.
+
+### Remind missing variants
+
+**Configure → Notify missing variants** sends at most **10 individual**
+notifications per run. Each one opens the recipe directly in the Home Connect
+app (`clickAction`), so you only need to send it to the Cookit.
+
+The integration remembers per recipe when it was last reminded; the next run
+continues with recipes that were never/least recently reminded. When
+notifications are disabled, or no target can be reached, it creates one
+persistent summary listing all recipes without a variant instead.
+
+The same action is available as `cookit_recipes.notify_missing_variants` and as
+a dashboard button.
 
 ### Link formats
 
@@ -377,6 +399,7 @@ than duplicates.
 - `remove_recipe(name|source_id)`
 - `refresh_recipe(name|source_id)`
 - `refresh_all`
+- `notify_missing_variants`
 - `export_data`
 - `import_data(data)`
 
@@ -395,6 +418,7 @@ than duplicates.
 | No notification | Notifications enabled? Target selected? `notify_on_import`/`notify_on_unknown` on? |
 | Notification target missing | The target list is scanned live; pick the target again in settings. |
 | Week-plan options reset after restart | Add the startup automation for the sync script. |
+| Reminders repeat the same recipes | Each run sends the next 10; after all recipes the cycle restarts with the oldest reminders. |
 | Variant missing when selecting | Open the recipe once in the Home Connect app. |
 | Count sensor unavailable | It is diagnostic and disabled by default; enable it in the entity settings. |
 | Old sensors still referenced | Update dashboards/automations to the new `cookit_recipes` entities. |
@@ -417,6 +441,7 @@ diagnostics**.
 
 The integration follows the Home Assistant integration quality scale; see
 `custom_components/cookit_recipes/quality_scale.yaml`. It is distributed via
-HACS because ADR-0004 does not allow new core integrations that scrape
-websites. MIT licence; unofficial project, not affiliated with Bosch, BSH or
-Home Connect.
+the Marketplace because ADR-0004 does not allow new core integrations that
+scrape websites. The Marketplace still uses the HACS catalog, `hacs.json` and
+the HACS action. MIT licence; unofficial project, not affiliated with Bosch,
+BSH or Home Connect.

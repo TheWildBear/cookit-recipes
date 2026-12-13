@@ -36,17 +36,29 @@ Bestätigung erfolgt immer am Gerät.
   oder alle Rezepte aktualisieren, Rezepte mit Bestätigung entfernen.
 - **Optionale normale Benachrichtigungen:** Ziele aus einer gescannten
   `notify.*`-Liste wählen; Fehler bleiben persistente HA-Benachrichtigungen.
+- **Erinnerungen für fehlende Varianten:** bis zu 10 Einzelnachrichten mit
+  App-Link; bei deaktivierten Benachrichtigungen eine persistente Sammelnachricht.
 - **Unabhängig von der Geräteintegration:** Die Bibliothek liefert nur Daten und
   Aktionen; deine Automation entscheidet, wie das Rezept auf den Cookit kommt.
 
 ## Installation
 
-### HACS
+### Marketplace (empfohlen, HA 2026.11+)
 
-1. HACS → **Integrationen** → **Custom repositories**.
-2. `https://github.com/TheWildBear/cookit-recipes` als **Integration** hinzufügen.
-3. **Cookit Recipes** installieren und Home Assistant neu starten.
-4. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Cookit Recipes**.
+Der Marketplace ersetzt HACS und ist Teil von Home Assistant.
+
+1. **Einstellungen → Marketplace** öffnen.
+2. Beim ersten Mal den Community-Hinweis lesen und bestätigen.
+3. **Add from link** wählen, `https://github.com/TheWildBear/cookit-recipes`
+   eintragen und die GitHub-Geräteanmeldung bestätigen.
+4. Repository öffnen und **Install** wählen.
+5. Der Einrichtungsdialog öffnet direkt; dort abschließen. Eine Neuinstallation
+   braucht keinen Neustart, Updates eventuell schon.
+
+Das Repository ist noch nicht im Katalog, daher einmalig über den Link
+hinzufügen. Auf Home Assistant 2026.10 oder älter HACS verwenden: **HACS →
+Integrationen → Custom repositories → Integration**, installieren, neu starten,
+dann die Integration unter Einstellungen hinzufügen.
 
 ### Manuell
 
@@ -74,7 +86,7 @@ lädt und importiert ihn. Danach **Nächster Link** oder **Fertig** wählen.
 | Benachrichtigungen | Optionen | Aktivieren, gescannte `notify.*`-Ziele und Ereignisse wählen. |
 
 Das Optionsmenü enthält zusätzlich **Rezeptlink hinzufügen**, **Mehrere Links
-importieren** und **Rezept entfernen**. Details: [docs/GUIDE.de.md](docs/GUIDE.de.md).
+importieren**, **Rezept entfernen** und **Fehlende Varianten melden**. Details: [docs/GUIDE.de.md](docs/GUIDE.de.md).
 
 Die Option lässt sich später über **Konfigurieren** bzw. den Reconfigure-Flow ändern.
 Es werden keine Zugangsdaten gespeichert.
@@ -150,6 +162,14 @@ Bestätigungsschritt.
 
 Lädt ein Rezept oder alle Rezepte mit gespeicherter Freigabeseite neu. Rezepte
 ohne URL werden übersprungen. Kein automatisches Intervall.
+
+### `cookit_recipes.notify_missing_variants`
+
+Sendet bis zu **10 Einzelnachrichten** mit App-Link für Rezepte ohne Variante.
+Tippen öffnet das Rezept direkt in der Home-Connect-App. Der nächste Lauf nimmt
+Rezepte, die nie/am längsten nicht gemeldet wurden. Bei deaktivierten oder nicht
+erreichbaren Benachrichtigungen entsteht eine persistente Sammelnachricht mit
+allen fehlenden Rezepten.
 
 ### `cookit_recipes.export_data` / `cookit_recipes.import_data`
 
@@ -346,8 +366,9 @@ Zutatenlisten.
 
 Die Integration orientiert sich an der Home-Assistant-Integration-Quality-Scale;
 `custom_components/cookit_recipes/quality_scale.yaml` enthält jede Regel und die
-Begründung für Ausnahmen. Verteilung über HACS, weil ADR-0004 neue Core-Integrationen
-mit Webscraping ausschließt.
+Begründung für Ausnahmen. Verteilung über den Marketplace, weil ADR-0004 neue
+Core-Integrationen mit Webscraping ausschließt. Der Marketplace nutzt weiterhin
+den HACS-Katalog, `hacs.json` und die HACS-Action.
 
 ## Lizenz
 

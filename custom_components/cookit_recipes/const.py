@@ -9,7 +9,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "cookit_recipes"
 NAME: Final = "Cookit Recipes"
-VERSION: Final = "0.2.0"
+VERSION: Final = "0.2.1"
 
 PLATFORMS: Final = [Platform.SENSOR]
 
@@ -58,6 +58,9 @@ SERVICE_EXPORT_DATA: Final = "export_data"
 SERVICE_IMPORT_DATA: Final = "import_data"
 SERVICE_REFRESH_RECIPE: Final = "refresh_recipe"
 SERVICE_REFRESH_ALL: Final = "refresh_all"
+SERVICE_NOTIFY_MISSING_VARIANTS: Final = "notify_missing_variants"
+
+MISSING_VARIANT_LIMIT: Final = 10
 
 EVENT_RECIPE_IMPORTED: Final = f"{DOMAIN}_recipe_imported"
 EVENT_RECIPE_DETECTED: Final = f"{DOMAIN}_recipe_detected"

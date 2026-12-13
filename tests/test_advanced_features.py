@@ -31,10 +31,14 @@ from custom_components.cookit_recipes.notifications import (
     async_notify_import,
     async_notify_unknown,
 )
+from custom_components.cookit_recipes.store import RecipeStore
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from tests.helpers import (
     SECOND_SOURCE_ID,
@@ -448,3 +452,169 @@ async def test_refresh_selectors(hass) -> None:
             {"name": "Missing"},
             blocking=True,
         )
+
+
+from custom_components.cookit_recipes.const import (  # noqa: E402
+    MISSING_VARIANT_LIMIT,
+    SERVICE_NOTIFY_MISSING_VARIANTS,
+)
+from custom_components.cookit_recipes.services import (  # noqa: E402
+    async_notify_missing_variants_batch,
+)
+
+
+def _missing_record(index: int):
+    source = f"00000000-0000-0000-0000-{index:012d}"
+    return RecipeRecord(
+        source_id=source,
+        name=f"Missing {index:02d}",
+        ingredients=("1 Ei",),
+        app_link=f"https://qr.home-connect.com/?{source}",
+    )
+
+
+async def test_notify_missing_variants_batches(hass, notify_calls) -> None:
+    entry = await setup_entry(
+        hass,
+        options={
+            CONF_EXCLUDE_WATER: True,
+            CONF_NOTIFY_ENABLED: True,
+            CONF_NOTIFY_TARGETS: [f"notify.{NOTIFY}"],
+        },
+    )
+    for index in range(12):
+        entry.runtime_data.store.upsert(_missing_record(index))
+    await entry.runtime_data.async_save()
+
+    first = await hass.services.async_call(
+        DOMAIN, SERVICE_NOTIFY_MISSING_VARIANTS, {}, blocking=True, return_response=True
+    )
+    assert first["sent"] == MISSING_VARIANT_LIMIT
+    assert first["missing_total"] == 12
+    assert first["persistent"] is False
+    assert len(notify_calls) == MISSING_VARIANT_LIMIT
+    assert notify_calls[0]["clickAction"].startswith("https://qr.home-connect.com/?")
+    assert notify_calls[0]["tag"].startswith("cookit-variante-")
+
+    second = await hass.services.async_call(
+        DOMAIN, SERVICE_NOTIFY_MISSING_VARIANTS, {}, blocking=True, return_response=True
+    )
+    assert second["sent"] == 2
+    assert second["reminded_total"] == 12
+
+    third = await hass.services.async_call(
+        DOMAIN, SERVICE_NOTIFY_MISSING_VARIANTS, {}, blocking=True, return_response=True
+    )
+    assert third["sent"] == MISSING_VARIANT_LIMIT
+
+
+async def test_notify_missing_variants_empty(hass) -> None:
+    await setup_entry(hass)
+    result = await hass.services.async_call(
+        DOMAIN, SERVICE_NOTIFY_MISSING_VARIANTS, {}, blocking=True, return_response=True
+    )
+    assert result == {
+        "sent": 0,
+        "missing_total": 0,
+        "reminded_total": 0,
+        "persistent": False,
+    }
+
+
+async def test_notify_missing_variants_persistent_fallback(hass) -> None:
+    hass.services.async_register("persistent_notification", "create", lambda call: None)
+    entry = await setup_entry(hass, options={CONF_EXCLUDE_WATER: True})
+    entry.runtime_data.store.upsert(_missing_record(1))
+    result = await async_notify_missing_variants_batch(hass, entry, entry.runtime_data)
+    assert result["persistent"] is True
+    assert result["sent"] == 0
+
+
+async def test_notify_missing_variants_invalid_target_fallback(hass) -> None:
+    hass.services.async_register("persistent_notification", "create", lambda call: None)
+    entry = await setup_entry(
+        hass,
+        options={
+            CONF_EXCLUDE_WATER: True,
+            CONF_NOTIFY_ENABLED: True,
+            CONF_NOTIFY_TARGETS: ["notify.does_not_exist"],
+        },
+    )
+    entry.runtime_data.store.upsert(_missing_record(1))
+    result = await async_notify_missing_variants_batch(hass, entry, entry.runtime_data)
+    assert result["persistent"] is True
+    assert result["sent"] == 0
+
+
+async def test_options_missing_variants(hass, notify_calls) -> None:
+    entry = await setup_entry(
+        hass,
+        options={
+            CONF_EXCLUDE_WATER: True,
+            CONF_NOTIFY_ENABLED: True,
+            CONF_NOTIFY_TARGETS: [f"notify.{NOTIFY}"],
+        },
+        entry_id="options-missing-variants",
+    )
+    entry.runtime_data.store.upsert(_missing_record(1))
+    await entry.runtime_data.async_save()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "missing_variants"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["description_placeholders"]["count"] == "1"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"confirm": False}
+    )
+    assert result["errors"] == {"base": "not_confirmed"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"confirm": True})
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "missing_done"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "finish"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert notify_calls
+
+
+async def test_options_missing_variants_none(hass) -> None:
+    entry = await setup_entry(hass, entry_id="options-missing-none")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "missing_variants"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "no_missing_variants"
+
+
+async def test_options_missing_variants_not_loaded(hass) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={},
+        options={CONF_EXCLUDE_WATER: True},
+        entry_id="options-missing-not-loaded",
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "missing_variants"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_loaded"
+
+
+async def test_recipe_reminder_timestamp_roundtrip(hass) -> None:
+    record = RecipeRecord(
+        source_id=SOURCE_ID,
+        name="X",
+        ingredients=("1 Ei",),
+        variant_reminder_at="2026-12-14T10:00:00+00:00",
+    )
+    assert RecipeRecord.from_dict(record.to_dict()).variant_reminder_at
+    store = RecipeStore(hass)
+    await store.async_load()
+    store.upsert(record)
+    updated = RecipeRecord(source_id=SOURCE_ID, name="Y", ingredients=("1 Ei",))
+    store.upsert(updated)
+    assert store.recipes[SOURCE_ID].variant_reminder_at == "2026-12-14T10:00:00+00:00"

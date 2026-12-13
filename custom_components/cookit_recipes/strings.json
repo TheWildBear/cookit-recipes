@@ -36,7 +36,8 @@
           "settings": "Settings",
           "add_recipe": "Add recipe link",
           "add_recipes": "Import several links",
-          "remove_recipe": "Remove recipe"
+          "remove_recipe": "Remove recipe",
+          "missing_variants": "Notify missing variants"
         }
       },
       "settings": {
@@ -129,6 +130,24 @@
           "remove_recipe": "Remove another recipe",
           "finish": "Finish"
         }
+      },
+      "missing_variants": {
+        "title": "Notify missing variants",
+        "description": "There are {count} recipes without a variant. At most {limit} individual notifications are sent; run again for more.",
+        "data": {
+          "confirm": "Yes, send now"
+        },
+        "data_description": {
+          "confirm": "Sends the notifications."
+        }
+      },
+      "missing_done": {
+        "title": "Variant reminders sent",
+        "description": "Sent: {sent} of {missing} · mode: {mode}. Run again for the next ones.",
+        "menu_options": {
+          "missing_variants": "Notify next",
+          "finish": "Finish"
+        }
       }
     },
     "error": {
@@ -144,7 +163,8 @@
     "abort": {
       "not_loaded": "The recipe library is not loaded.",
       "no_recipes": "The recipe library is empty.",
-      "unknown_recipe": "The recipe is no longer in the library."
+      "unknown_recipe": "The recipe is no longer in the library.",
+      "no_missing_variants": "All recipes already have a variant."
     }
   },
   "entity": {
@@ -272,6 +292,10 @@
     "refresh_all": {
       "name": "Refresh all recipes",
       "description": "Reload every recipe that has a stored share page. Recipes without a link are skipped."
+    },
+    "notify_missing_variants": {
+      "name": "Notify missing variants",
+      "description": "Sends up to 10 individual app-link notifications for recipes without a variant; a persistent summary when notifications are disabled."
     }
   },
   "exceptions": {

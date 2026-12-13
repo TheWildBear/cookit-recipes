@@ -35,14 +35,22 @@ Die Bestätigung „Anfangen?" erfolgt immer am Cookit.
 
 ## 3. Installation
 
-### HACS
+### Marketplace (empfohlen, Home Assistant 2026.11+)
 
-1. HACS → **Integrationen**.
-2. Drei-Punkte-Menü → **Custom repositories**.
-3. `https://github.com/TheWildBear/cookit-recipes` als **Integration** hinzufügen.
-4. **Cookit Recipes** installieren.
-5. Home Assistant neu starten.
-6. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Cookit Recipes**.
+Der Marketplace ersetzt HACS und ist Teil von Home Assistant.
+
+1. **Einstellungen → Marketplace** öffnen.
+2. Beim ersten Mal den Community-Hinweis bestätigen.
+3. **Add from link** wählen, `https://github.com/TheWildBear/cookit-recipes`
+   eintragen und die GitHub-Geräteanmeldung bestätigen.
+4. Repository öffnen und **Install** wählen.
+5. Der Einrichtungsdialog öffnet direkt; dort abschließen. Eine Neuinstallation
+   braucht keinen Neustart, Updates eventuell.
+
+Das Repository ist noch nicht im Katalog, daher einmalig über den Link
+hinzufügen. Auf Home Assistant 2026.10 oder älter HACS verwenden: **HACS →
+Integrationen → Custom repositories**, installieren, neu starten, dann die
+Integration hinzufügen.
 
 ### Manuell
 
@@ -77,6 +85,7 @@ Menü:
 - **Rezeptlink hinzufügen**
 - **Mehrere Links importieren**
 - **Rezept entfernen**
+- **Fehlende Varianten melden**
 
 ### Einstellungsreferenz
 
@@ -163,6 +172,20 @@ sequence:
 ```
 
 Dazu eine Entities-Karte mit dem Helfer und einen Button auf das Script.
+
+### Fehlende Varianten melden
+
+**Konfigurieren → Fehlende Varianten melden** sendet pro Lauf maximal **10
+Einzelnachrichten**. Jede öffnet das Rezept direkt in der Home-Connect-App
+(`clickAction`); von dort nur noch an den Cookit senden.
+
+Die Integration merkt sich pro Rezept, wann es zuletzt gemeldet wurde; der
+nächste Lauf nimmt die nie/am längsten nicht gemeldeten. Sind Benachrichtigungen
+aus oder kein Ziel erreichbar, entsteht eine persistente Sammelnachricht mit
+allen Rezepten ohne Variante.
+
+Dieselbe Aktion gibt es als `cookit_recipes.notify_missing_variants` und als
+Dashboard-Button.
 
 ### Link-Formate
 
@@ -368,6 +391,7 @@ statt zu duplizieren.
 - `remove_recipe(name|source_id)`
 - `refresh_recipe(name|source_id)`
 - `refresh_all`
+- `notify_missing_variants`
 - `export_data`
 - `import_data(data)`
 
@@ -386,6 +410,7 @@ statt zu duplizieren.
 | Keine Benachrichtigung | Benachrichtigungen aktiv? Ziel gewählt? `notify_on_import`/`notify_on_unknown` an? |
 | Ziel fehlt | Liste wird live gescannt; Ziel erneut in den Einstellungen wählen. |
 | Wochenplan-Optionen nach Neustart weg | Startup-Automation für das Sync-Script anlegen. |
+| Erinnerungen wiederholen dieselben Rezepte | Jeder Lauf sendet die nächsten 10; nach allen Rezepten beginnt der Zyklus mit den ältesten Erinnerungen. |
 | Variante fehlt beim Vorwählen | Rezept einmal in der Home-Connect-App öffnen. |
 | Zähler nicht verfügbar | Diagnose-Sensor ist standardmäßig aus; in den Entitäts-Einstellungen aktivieren. |
 | Alte Sensoren werden referenziert | Dashboards/Automationen auf `cookit_recipes` umstellen. |
@@ -406,6 +431,8 @@ herunterladen**.
 ## 17. Qualität und Lizenz
 
 Die Integration orientiert sich an der Home-Assistant-Quality-Scale; siehe
-`custom_components/cookit_recipes/quality_scale.yaml`. Verteilung über HACS,
-weil ADR-0004 neue Core-Integrationen mit Webscraping ausschließt. MIT-Lizenz;
+`custom_components/cookit_recipes/quality_scale.yaml`. Verteilung über den
+Marketplace, weil ADR-0004 neue Core-Integrationen mit Webscraping ausschließt.
+Der Marketplace nutzt weiterhin den HACS-Katalog, `hacs.json` und die HACS-Action.
+MIT-Lizenz;
 inoffiziell, nicht mit Bosch, BSH oder Home Connect verbunden.

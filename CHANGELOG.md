@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- New `notify_missing_variants` action and options/dashboard entry: up to 10
+  app-link notifications per run, remember per-recipe reminders, persistent
+  summary when notifications are off.
+- Documentation updated for the Home Assistant Marketplace (formerly HACS).
+
 ## 0.2.0
 
 - Settings: extra ingredient filters, default appliance, automatic recipe-id capture,

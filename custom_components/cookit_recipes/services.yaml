@@ -65,3 +65,4 @@ refresh_recipe:
       selector:
         text:
 refresh_all: {}
+notify_missing_variants: {}
