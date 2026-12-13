@@ -202,9 +202,10 @@ EN-Basis (README + `docs/`), deutsche Übersetzungen der UI-Strings und
   bzw. `cookit_recipes.get_recipe`; Entity-IDs blieben unverändert.
 - `automation.cookit_rezept_ids_erfassen` ruft `cookit_recipes.set_variant` auf und
   schreibt keine `input_text`-Helfer mehr.
-- Dashboard `mein-wochenplan`: „Gerät" und „Zuletzt gekocht" zeigen
-  `sensor.cookit_recipes_last_detected_recipe` / `_last_import`; Markdown erklärt
-  die Integration. Keine Referenzen auf `sensor.cookit_rezeptbuch` mehr.
+- Dashboard `mein-wochenplan`: „Gerät" zeigt den aktivierten Zähler
+  `sensor.cookit_recipes_recipe_count` und „Zuletzt gekocht" den
+  `sensor.cookit_recipes_last_detected_recipe`; Wartung zeigt Zähler und letzten
+  Import. Markdown erklärt die Integration. Keine Referenzen auf `sensor.cookit_rezeptbuch` mehr.
 - Entfernt: `/config/cookit/rezeptbuch.json`, `/config/packages/cookit_rezeptbuch.yaml`,
   `sensor.cookit_rezeptbuch`, `sensor.cookit_rezept_erkannt`,
   `input_text.cookit_rezept_ids`, `input_text.cookit_zuletzt`; Recorder-Historie
