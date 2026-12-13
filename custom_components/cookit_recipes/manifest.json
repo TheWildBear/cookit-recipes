@@ -1,7 +1,9 @@
 {
   "domain": "cookit_recipes",
   "name": "Cookit Recipes",
-  "codeowners": ["@TheWildBear"],
+  "codeowners": [
+    "@TheWildBear"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/TheWildBear/cookit-recipes",
   "integration_type": "service",
@@ -9,5 +11,5 @@
   "issue_tracker": "https://github.com/TheWildBear/cookit-recipes/issues",
   "quality_scale": "platinum",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

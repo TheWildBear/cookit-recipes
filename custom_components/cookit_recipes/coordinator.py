@@ -72,6 +72,12 @@ class CookitRecipesCoordinator(DataUpdateCoordinator[CookitRecipesSnapshot]):
             await self.async_save()
         return created, updated
 
+    async def async_import_export(self, data: Mapping[str, Any]) -> tuple[int, int]:
+        """Restore an export object."""
+        created, updated = self.store.import_export(data)
+        await self.async_save()
+        return created, updated
+
     async def async_import_legacy(self, data: Mapping[str, Any]) -> tuple[int, int]:
         """Merge a legacy recipe book."""
         created, updated = self.store.import_legacy(data)

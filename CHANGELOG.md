@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 (2026-12-13)
+
+- Test suite expanded to 130 tests; every module at 100 % coverage.
+- `import_data` restores pending variants and the last detection from an export.
+- The last-detected sensor now fills in the recipe name after a later import.
+- `get_shopping_list` deduplicates repeated recipe names in its response.
+
 ## 0.1.0 (2026-12-13)
 
 - Initial release.

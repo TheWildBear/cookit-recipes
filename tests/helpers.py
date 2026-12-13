@@ -31,6 +31,7 @@ def make_share_html(
     yield_raw: str = "4 Portionen",
     ingredients: list[str] | None = None,
     locale: str = "de",
+    include_locale: bool = True,
     recipe_type: Any = "Recipe",
     include_og_url: bool = True,
     include_recipe: bool = True,
@@ -48,6 +49,7 @@ def make_share_html(
         "recipeIngredient": ingredients if ingredients is not None else DEFAULT_INGREDIENTS,
     }
     og_meta = f'<meta property="og:url" content="{og_url}">' if include_og_url else ""
+    locale_meta = f'<meta property="og:locale" content="{locale}">' if include_locale else ""
     script = (
         f'<script type="application/ld+json">{json.dumps(recipe, ensure_ascii=False)}</script>'
         if include_recipe
@@ -56,8 +58,7 @@ def make_share_html(
     return (
         "<!DOCTYPE html><html><head>"
         f"<title>{name}</title>"
-        f'<meta property="og:locale" content="{locale}">'
-        f"{og_meta}{script}"
+        f"{locale_meta}{og_meta}{script}"
         "</head><body></body></html>"
     )
 

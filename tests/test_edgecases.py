@@ -358,3 +358,81 @@ async def test_import_data_empty_records(hass) -> None:
         return_response=True,
     )
     assert result == {"created": 0, "updated": 0}
+
+
+async def test_import_export_service_list(hass) -> None:
+    await setup_entry(hass)
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_IMPORT_DATA,
+        {
+            "data": [
+                {
+                    "source_id": SOURCE_ID,
+                    "name": "List Recipe",
+                    "ingredients": ["1 Ei"],
+                }
+            ]
+        },
+        blocking=True,
+        return_response=True,
+    )
+    assert result == {"created": 1, "updated": 0}
+
+
+async def test_import_export_invalid_shapes(hass) -> None:
+    store = RecipeStore(hass)
+    await store.async_load()
+    with pytest.raises(TypeError):
+        store.import_export({"recipes": "no"})
+    with pytest.raises(TypeError):
+        store.import_export({"recipes": [1]})
+
+
+async def test_import_export_pending_and_detection_variants(hass) -> None:
+    store = RecipeStore(hass)
+    await store.async_load()
+    exported = {
+        "recipes": [
+            {
+                "source_id": SOURCE_ID,
+                "name": "X",
+                "ingredients": ["1 Ei"],
+                "variants": {},
+            }
+        ],
+        "pending_variants": {
+            SOURCE_ID: {"cookit": VARIANT_ID},
+            "bad": "not-a-dict",
+            "empty": {"cookit": ""},
+        },
+        "last_detected": {"source_id": SOURCE_ID},
+    }
+    assert store.import_export(exported) == (1, 0)
+    assert store.recipes[SOURCE_ID].variants == {"cookit": VARIANT_ID}
+    assert store.snapshot().last_detected is None
+
+
+async def test_coordinator_import_records_writes(hass) -> None:
+    coordinator = CookitRecipesCoordinator(hass)
+    await coordinator.async_load()
+    record = RecipeRecord(source_id=SOURCE_ID, name="X", ingredients=("1 Ei",))
+    assert await coordinator.async_import_records([record]) == (1, 0)
+
+
+async def test_import_export_detection_unknown_source(hass) -> None:
+    store = RecipeStore(hass)
+    await store.async_load()
+    store.import_export(
+        {
+            "recipes": [],
+            "last_detected": {
+                "source_id": SOURCE_ID,
+                "variant_id": VARIANT_ID,
+                "appliance": "cookit",
+                "name": None,
+            },
+        }
+    )
+    assert store.snapshot().last_detected is not None
+    assert store.snapshot().last_detected.name is None

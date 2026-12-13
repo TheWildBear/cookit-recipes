@@ -128,6 +128,7 @@ class RecipeStore:
                 record.variants = dict(existing.variants)
             self._recipes[record.source_id] = record
             self._last_import = now
+            self._apply_detected_name(record)
             return False, True
 
         record.imported_at = now
@@ -137,6 +138,7 @@ class RecipeStore:
             record.variants.update(pending)
         self._recipes[record.source_id] = record
         self._last_import = now
+        self._apply_detected_name(record)
         return True, False
 
     def remove(self, source_id: str) -> RecipeRecord | None:
@@ -158,6 +160,11 @@ class RecipeStore:
     def set_detection(self, detection: Detection) -> None:
         """Remember the last detected recipe."""
         self._last_detected = detection
+
+    def _apply_detected_name(self, record: RecipeRecord) -> None:
+        """Fill in the name of a detection once the recipe is known."""
+        if self._last_detected is not None and self._last_detected.source_id == record.source_id:
+            self._last_detected.name = record.name
 
     def import_records(self, records: Iterable[RecipeRecord]) -> tuple[int, int]:
         """Merge a list of complete records. Returns (created, updated)."""
@@ -225,6 +232,57 @@ class RecipeStore:
             )
 
         return self.import_records(records)
+
+    def import_export(self, data: Mapping[str, Any]) -> tuple[int, int]:
+        """Restore an export object (recipes, pending variants, detection)."""
+        raw_records = data.get("recipes")
+        if not isinstance(raw_records, list):
+            raise TypeError("export data has no recipes list")
+        records: list[RecipeRecord] = []
+        for item in raw_records:
+            if not isinstance(item, dict):
+                raise TypeError("recipe record is not an object")
+            records.append(RecipeRecord.from_dict(item))
+        created, updated = self.import_records(records)
+        self._restore_pending(data.get("pending_variants"))
+        last_import = data.get("last_import")
+        if isinstance(last_import, str):
+            self._last_import = last_import
+        self._restore_detection(data.get("last_detected"))
+        return created, updated
+
+    def _restore_pending(self, pending: Any) -> None:
+        """Merge pending variants from an export."""
+        if not isinstance(pending, dict):
+            return
+        for source_id, variants in pending.items():
+            if not isinstance(source_id, str) or not isinstance(variants, dict):
+                continue
+            clean = {
+                str(appliance): str(variant)
+                for appliance, variant in variants.items()
+                if isinstance(appliance, str) and isinstance(variant, str) and variant
+            }
+            if not clean:
+                continue
+            record = self._recipes.get(source_id)
+            if record is not None:
+                record.variants.update(clean)
+            else:
+                self._pending_variants[source_id] = clean
+
+    def _restore_detection(self, detected: Any) -> None:
+        """Restore the last detection from an export."""
+        if not isinstance(detected, dict):
+            return
+        try:
+            self._last_detected = Detection.from_dict(detected)
+        except (TypeError, ValueError):
+            self._last_detected = None
+            return
+        record = self._recipes.get(self._last_detected.source_id)
+        if record is not None:
+            self._last_detected.name = record.name
 
     def export(self) -> dict[str, Any]:
         """Export the complete store for backup or migration."""

@@ -229,6 +229,8 @@ async def _async_get_shopping_list(call: ServiceCall) -> ServiceResponse:
         if record is None:
             missing.append(name)
             continue
+        if record.name in resolved:
+            continue
         resolved.append(record.name)
         for ingredient in record.ingredients:
             if exclude_water and WATER_PATTERN.match(ingredient):
@@ -277,16 +279,18 @@ async def _async_import_data(call: ServiceCall) -> ServiceResponse:
     data = call.data["data"]
     if isinstance(data, dict) and isinstance(data.get("rezepte"), dict):
         created, updated = await coordinator.async_import_legacy(data)
-    else:
-        raw_records = data if isinstance(data, list) else data.get("recipes")
-        if not isinstance(raw_records, list):
+    elif isinstance(data, dict) and isinstance(data.get("recipes"), list):
+        try:
+            created, updated = await coordinator.async_import_export(data)
+        except (TypeError, ValueError) as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="invalid_data",
-            )
+            ) from err
+    elif isinstance(data, list):
         records: list[RecipeRecord] = []
         try:
-            for item in raw_records:
+            for item in data:
                 if not isinstance(item, dict):
                     raise TypeError("record is not an object")
                 records.append(RecipeRecord.from_dict(item))
@@ -296,6 +300,11 @@ async def _async_import_data(call: ServiceCall) -> ServiceResponse:
                 translation_key="invalid_data",
             ) from err
         created, updated = await coordinator.async_import_records(records)
+    else:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_data",
+        )
     return {"created": created, "updated": updated}
 
 

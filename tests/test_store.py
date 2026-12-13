@@ -171,3 +171,15 @@ async def test_import_legacy_skips_incomplete(hass) -> None:
     )
     assert (created, updated) == (1, 0)
     assert store.recipes[SOURCE_ID].name == "Good"
+
+
+async def test_recipe_record_drops_empty_variant() -> None:
+    record = RecipeRecord.from_dict(
+        {
+            "source_id": SOURCE_ID,
+            "name": "X",
+            "ingredients": ["1 Ei"],
+            "variants": {"cookit": "", "other": VARIANT_ID},
+        }
+    )
+    assert record.variants == {"other": VARIANT_ID}
