@@ -1,0 +1,41 @@
+{
+  "entity": {
+    "sensor": {
+      "recipe_count": {
+        "default": "mdi:book-open-variant"
+      },
+      "last_import": {
+        "default": "mdi:clock-import"
+      },
+      "last_recipe": {
+        "default": "mdi:pot-steam"
+      }
+    }
+  },
+  "services": {
+    "import_recipe": {
+      "service": "mdi:download"
+    },
+    "get_recipe": {
+      "service": "mdi:book-search"
+    },
+    "list_recipes": {
+      "service": "mdi:format-list-bulleted"
+    },
+    "set_variant": {
+      "service": "mdi:link-variant"
+    },
+    "get_shopping_list": {
+      "service": "mdi:cart-outline"
+    },
+    "remove_recipe": {
+      "service": "mdi:delete-outline"
+    },
+    "export_data": {
+      "service": "mdi:database-export"
+    },
+    "import_data": {
+      "service": "mdi:database-import"
+    }
+  }
+}

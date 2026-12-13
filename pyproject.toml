@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cookit-recipes"
+version = "0.1.0"
+description = "Home Assistant recipe library for Bosch Cookit and Home Connect share links"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "TheWildBear" }]
+dependencies = []
+
+[project.optional-dependencies]
+test = [
+  "pytest",
+  "pytest-cov",
+  "pytest-asyncio",
+  "pytest-homeassistant-custom-component",
+  "aioresponses",
+]
+
+[tool.setuptools]
+packages = ["custom_components.cookit_recipes"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+pythonpath = ["."]
+addopts = "-q --strict-markers"
+filterwarnings = [
+  "ignore::DeprecationWarning:homeassistant.*",
+]
+
+[tool.coverage.run]
+source = ["custom_components.cookit_recipes"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["custom_components", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "ASYNC", "C4", "PL"]
+ignore = ["PLR0913", "PLR2004"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+files = ["custom_components/cookit_recipes"]

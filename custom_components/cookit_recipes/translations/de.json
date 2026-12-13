@@ -1,0 +1,184 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cookit Recipes",
+        "description": "Lege die Rezeptbibliothek an. Optional kannst du direkt einen öffentlichen Rezept-Freigabelink importieren.",
+        "data": {
+          "share_url": "Rezept-Freigabelink (optional)"
+        },
+        "data_description": {
+          "share_url": "Ein öffentlicher https://home-connect.recipes/...-Link. Leer lassen, um mit einer leeren Bibliothek zu starten."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Das ist kein öffentlicher home-connect.recipes-Freigabelink.",
+      "cannot_connect": "Die Freigabeseite konnte nicht gelesen werden. Prüfe den Link und versuche es erneut."
+    },
+    "abort": {
+      "already_configured": "Cookit Recipes ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cookit Recipes – Optionen",
+        "data": {
+          "exclude_water": "Wasser aus Einkaufslisten entfernen"
+        },
+        "data_description": {
+          "exclude_water": "Entfernt Einträge wie \"800 ml Wasser\", weil Leitungswasser normalerweise nicht gekauft wird."
+        }
+      }
+    }
+  },
+  "reconfigure": {
+    "step": {
+      "reconfigure": {
+        "title": "Cookit Recipes neu konfigurieren",
+        "data": {
+          "exclude_water": "Wasser aus Einkaufslisten entfernen"
+        },
+        "data_description": {
+          "exclude_water": "Entfernt Einträge wie \"800 ml Wasser\", weil Leitungswasser normalerweise nicht gekauft wird."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "recipe_count": {
+        "name": "Rezeptanzahl"
+      },
+      "last_import": {
+        "name": "Letzter Import"
+      },
+      "last_recipe": {
+        "name": "Zuletzt erkanntes Rezept"
+      }
+    }
+  },
+  "services": {
+    "import_recipe": {
+      "name": "Rezept importieren",
+      "description": "Importiert oder aktualisiert ein Rezept aus einem öffentlichen Home-Connect-Freigabelink.",
+      "fields": {
+        "url": {
+          "name": "Freigabelink",
+          "description": "Öffentlicher https://home-connect.recipes/...-Link."
+        }
+      }
+    },
+    "get_recipe": {
+      "name": "Rezept abrufen",
+      "description": "Liefert ein Rezept mit Zutaten, Zeiten und Content-IDs.",
+      "fields": {
+        "name": {
+          "name": "Rezeptname",
+          "description": "Rezeptname (Groß-/Kleinschreibung egal)."
+        },
+        "source_id": {
+          "name": "Source-ID",
+          "description": "Home-Connect-ContentSourceId."
+        }
+      }
+    },
+    "list_recipes": {
+      "name": "Rezepte auflisten",
+      "description": "Listet Rezepte auf, optional gefiltert nach einem Suchbegriff.",
+      "fields": {
+        "query": {
+          "name": "Suchbegriff",
+          "description": "Durchsucht Rezeptnamen und Source-IDs."
+        }
+      }
+    },
+    "set_variant": {
+      "name": "Rezeptvariante setzen",
+      "description": "Merkt sich die vom Gerät gemeldete ContentVariantId für ein Rezept.",
+      "fields": {
+        "source_id": {
+          "name": "Source-ID",
+          "description": "Home-Connect-ContentSourceId."
+        },
+        "variant_id": {
+          "name": "Variant-ID",
+          "description": "Home-Connect-ContentVariantId."
+        },
+        "appliance": {
+          "name": "Gerät",
+          "description": "Optionaler Geräteschlüssel, wenn mehr als ein Cookit verwendet wird."
+        }
+      }
+    },
+    "get_shopping_list": {
+      "name": "Einkaufsliste abrufen",
+      "description": "Führt die Zutaten mehrerer Rezepte zu einer Einkaufsliste zusammen.",
+      "fields": {
+        "recipes": {
+          "name": "Rezepte",
+          "description": "Rezeptnamen aus der Bibliothek."
+        },
+        "exclude_water": {
+          "name": "Wasser ausschließen",
+          "description": "Überschreibt die Option für diesen Aufruf."
+        }
+      }
+    },
+    "remove_recipe": {
+      "name": "Rezept entfernen",
+      "description": "Entfernt ein Rezept aus der Bibliothek.",
+      "fields": {
+        "name": {
+          "name": "Rezeptname",
+          "description": "Rezeptname (Groß-/Kleinschreibung egal)."
+        },
+        "source_id": {
+          "name": "Source-ID",
+          "description": "Home-Connect-ContentSourceId."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Daten exportieren",
+      "description": "Gibt alle Rezepte und ausstehenden Varianten für Backup oder Migration zurück."
+    },
+    "import_data": {
+      "name": "Daten importieren",
+      "description": "Importiert Rezepte aus einem Export oder aus dem alten Rezeptbuch-Format.",
+      "fields": {
+        "data": {
+          "name": "Daten",
+          "description": "Exportobjekt, Liste von Rezeptdatensätzen oder altes Rezeptbuch-Objekt."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Die Rezeptbibliothek ist noch nicht geladen."
+    },
+    "invalid_url": {
+      "message": "Die URL ist kein öffentlicher home-connect.recipes-Freigabelink."
+    },
+    "cannot_fetch": {
+      "message": "Die Freigabeseite konnte nicht abgerufen werden."
+    },
+    "unknown_recipe": {
+      "message": "Rezept {recipe} ist nicht in der Bibliothek."
+    },
+    "exactly_one_selector": {
+      "message": "Gib genau einen von Name oder Source-ID an."
+    },
+    "invalid_data": {
+      "message": "Die importierten Daten sind keine gültigen Rezeptdaten."
+    }
+  },
+  "issues": {
+    "initial_import_failed": {
+      "title": "Erster Rezeptimport fehlgeschlagen",
+      "description": "Das Rezept unter {url} konnte nicht importiert werden. Nutze die Aktion cookit_recipes.import_recipe, um es erneut zu versuchen."
+    }
+  }
+}

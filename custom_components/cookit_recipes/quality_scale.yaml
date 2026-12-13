@@ -1,0 +1,148 @@
+# Integration quality scale for `cookit_recipes`.
+# The integration is distributed via HACS, not core (ADR-0004: core does not
+# accept new integrations that scrape websites). The rules are still applied as
+# the project's quality bar. This file is kept for transparency and review.
+rules:
+  # Bronze
+  action-setup:
+    status: done
+    comment: Services are registered once in async_setup, not per config entry.
+  appropriate-polling:
+    status: exempt
+    comment: There is no polling. The library is a local store; imports happen on demand.
+  brands:
+    status: done
+    comment: Brand assets live in custom_components/cookit_recipes/brand.
+  common-modules:
+    status: done
+    comment: Coordinator, base entity, models, store and services are split into their own modules.
+  config-flow:
+    status: done
+  config-flow-test-coverage:
+    status: done
+  dependency-transparency:
+    status: done
+    comment: No runtime dependencies beyond Home Assistant itself.
+  docs-actions:
+    status: done
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no automation conditions.
+  docs-high-level-description:
+    status: done
+  docs-installation-instructions:
+    status: done
+  docs-removal-instructions:
+    status: done
+  docs-triggers:
+    status: done
+    comment: Events are documented as automation triggers.
+  entity-event-setup:
+    status: done
+    comment: Coordinator listeners are managed by CoordinatorEntity.
+  entity-unique-id:
+    status: done
+  has-entity-name:
+    status: done
+  runtime-data:
+    status: done
+  test-before-configure:
+    status: done
+    comment: When a share link is supplied during setup it is fetched and parsed; an empty library has nothing to test.
+  test-before-setup:
+    status: done
+    comment: The store is loaded and validated before entities are created; failures raise ConfigEntryNotReady.
+  unique-config-entry:
+    status: done
+
+  # Silver
+  action-exceptions:
+    status: done
+    comment: ServiceValidationError for bad input, HomeAssistantError for fetch/parse failures.
+  config-entry-unloading:
+    status: done
+  docs-configuration-parameters:
+    status: done
+  docs-installation-parameters:
+    status: done
+  entity-unavailable:
+    status: exempt
+    comment: Entities read from a local store; import failures are returned per action instead of making entities unavailable.
+  integration-owner:
+    status: done
+    comment: "@TheWildBear"
+  log-when-unavailable:
+    status: exempt
+    comment: There is no persistent connection to lose.
+  parallel-updates:
+    status: done
+    comment: Sensor platform sets PARALLEL_UPDATES = 0 because all data is local.
+  reauthentication-flow:
+    status: exempt
+    comment: The integration stores no credentials.
+  test-coverage:
+    status: done
+
+  # Gold
+  devices:
+    status: done
+    comment: Entities are grouped in a service device.
+  diagnostics:
+    status: done
+  discovery:
+    status: exempt
+    comment: The integration is a service/library, not a network device.
+  discovery-update-info:
+    status: exempt
+    comment: No discovery data.
+  docs-data-update:
+    status: done
+  docs-examples:
+    status: done
+  docs-known-limitations:
+    status: done
+  docs-supported-devices:
+    status: done
+  docs-supported-functions:
+    status: done
+  docs-troubleshooting:
+    status: done
+  docs-use-cases:
+    status: done
+  dynamic-devices:
+    status: exempt
+    comment: No devices appear after setup; recipes are imported through actions.
+  entity-category:
+    status: done
+    comment: Count and last import are diagnostic entities.
+  entity-device-class:
+    status: done
+    comment: The last-import sensor uses SensorDeviceClass.TIMESTAMP.
+  entity-disabled-by-default:
+    status: done
+    comment: The recipe-count diagnostic sensor is disabled by default.
+  entity-translations:
+    status: done
+  exception-translations:
+    status: done
+  icon-translations:
+    status: done
+  reconfiguration-flow:
+    status: done
+  repair-issues:
+    status: done
+    comment: A failed initial import raises a repair issue that points to the import action.
+  stale-devices:
+    status: exempt
+    comment: No physical devices are created.
+
+  # Platinum
+  async-dependency:
+    status: done
+    comment: The in-tree client uses aiohttp asynchronously; no external library.
+  inject-websession:
+    status: done
+    comment: The client receives Home Assistant's shared aiohttp ClientSession.
+  strict-typing:
+    status: done
+    comment: mypy strict is part of CI.

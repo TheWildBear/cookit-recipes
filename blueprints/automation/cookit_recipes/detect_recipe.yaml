@@ -1,0 +1,75 @@
+blueprint:
+  name: Cookit Recipes - remember reported recipe ids
+  description: >-
+    Watches the ContentSourceId sensor of a Cookit integration and stores the
+    reported ContentVariantId in Cookit Recipes. Notifies you when the recipe is
+    not in the library yet.
+  domain: automation
+  input:
+    source_entity:
+      name: ContentSourceId sensor
+      description: Sensor that reports the recipe source id (for example sensor.cookit_rezept_quelle).
+      selector:
+        entity:
+          domain: sensor
+    variant_entity:
+      name: ContentVariantId sensor
+      description: Sensor that reports the recipe variant id (for example sensor.cookit_rezept_variante).
+      selector:
+        entity:
+          domain: sensor
+    appliance:
+      name: Appliance key
+      description: Optional key when more than one Cookit is used.
+      default: cookit
+      selector:
+        text:
+    notify_service:
+      name: Notification action (optional)
+      description: Action to call for unknown recipes, for example notify.mobile_app_phone.
+      default: ""
+      selector:
+        text:
+
+variables:
+  source_entity: !input source_entity
+  variant_entity: !input variant_entity
+  appliance: !input appliance
+  notify_service: !input notify_service
+
+triggers:
+  - trigger: state
+    entity_id: !input source_entity
+    not_to:
+      - unknown
+      - unavailable
+      - ""
+    for:
+      seconds: 5
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.state | length > 30 }}"
+
+actions:
+  - action: cookit_recipes.set_variant
+    data:
+      source_id: "{{ trigger.to_state.state }}"
+      variant_id: "{{ states(variant_entity) }}"
+      appliance: "{{ appliance }}"
+    response_variable: result
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ notify_service | length > 0 and not result.known }}"
+        sequence:
+          - action: "{{ notify_service }}"
+            data:
+              title: New Cookit recipe detected
+              message: >-
+                Source {{ trigger.to_state.state }} / variant
+                {{ states(variant_entity) }} is not in the recipe library yet.
+                Import its share link with cookit_recipes.import_recipe.
+
+mode: queued
+max: 5

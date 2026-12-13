@@ -1,0 +1,75 @@
+blueprint:
+  name: Cookit Recipes - week plan to shopping list
+  description: >-
+    When one of your weekly recipe selects changes, merge the ingredients of all
+    planned recipes and add them to a todo list. Water entries are filtered by
+    the integration option.
+  domain: automation
+  input:
+    weekplan:
+      name: Week plan selects
+      description: Select the input_select helpers that hold your planned recipes.
+      selector:
+        entity:
+          domain: input_select
+          multiple: true
+    todo_entity:
+      name: Shopping list
+      description: Todo list that receives the ingredients.
+      selector:
+        entity:
+          domain: todo
+    notify_service:
+      name: Notification action (optional)
+      description: Action to call after adding the ingredients.
+      default: ""
+      selector:
+        text:
+
+variables:
+  weekplan: !input weekplan
+  todo_entity: !input todo_entity
+  notify_service: !input notify_service
+  planned: >-
+    {{ expand(weekplan) | map(attribute='state')
+       | reject('in', ['–', '-', 'unknown', 'unavailable', ''])
+       | unique | list }}
+
+triggers:
+  - trigger: state
+    entity_id: !input weekplan
+    for:
+      seconds: 20
+
+conditions:
+  - condition: template
+    value_template: "{{ planned | count > 0 }}"
+
+actions:
+  - action: cookit_recipes.get_shopping_list
+    data:
+      recipes: "{{ planned }}"
+    response_variable: shopping
+  - repeat:
+      for_each: "{{ shopping.ingredients }}"
+      sequence:
+        - action: todo.add_item
+          target:
+            entity_id: "{{ todo_entity }}"
+          data:
+            item: "{{ repeat.item }}"
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ notify_service | length > 0 }}"
+        sequence:
+          - action: "{{ notify_service }}"
+            data:
+              title: Shopping list updated
+              message: >-
+                {{ shopping.ingredients | count }} ingredients added from
+                {{ shopping.recipes | join(', ') }}{% if shopping.missing %}
+                Missing recipes: {{ shopping.missing | join(', ') }}{% endif %}
+
+mode: single
+max_exceeded: silent

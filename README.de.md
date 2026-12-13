@@ -1,0 +1,322 @@
+# Cookit Recipes
+
+Eine Home-Assistant-**Rezeptbibliothek** für Bosch Cookit und alle, die öffentliche
+Home-Connect-Freigabelinks nutzen. Rezepte werden importiert, lokal gespeichert und
+für Wochenplan, Einkaufslisten und die Zuordnung der Geräte-IDs bereitgestellt.
+
+> Inoffiziell, nicht mit Bosch, BSH oder Home Connect verbunden. Es werden keine
+> Herstellerdaten ausgeliefert; Rezepte importierst du selbst aus öffentlichen Links.
+
+**Die Integration steuert kein Gerät.** Für die Geräteanbindung nutzt du:
+
+- [Home Connect Alt](https://github.com/ekutner/home-connect-hass) für Cloud-Status
+  und Power (`home_connect_alt`) oder
+- [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) für den
+  lokalen WebSocket-Kanal (`homeconnect_ws`).
+
+Der Cookit erlaubt keinen Fernstart: Das Rezept wird auf dem Display geöffnet, die
+Bestätigung erfolgt immer am Gerät.
+
+## Warum
+
+- **Ein Ort für Rezepte:** öffentlichen `https://home-connect.recipes/...`-Link
+  importieren, statt Daten in einer Datei auf dem Host zu pflegen.
+- **Kein „unbekannt" mehr:** gemeldete `ContentSourceId` wird einem Namen zugeordnet;
+  die `ContentVariantId` wird gespeichert.
+- **Einkaufsliste ohne Copy/Paste:** Zutaten der Woche als Response abrufen und in
+  eine eigene Todo-Liste schreiben.
+- **Unabhängig von der Geräteintegration:** Die Bibliothek liefert nur Daten und
+  Aktionen; deine Automation entscheidet, wie das Rezept auf den Cookit kommt.
+
+## Installation
+
+### HACS
+
+1. HACS → **Integrationen** → **Custom repositories**.
+2. `https://github.com/TheWildBear/cookit-recipes` als **Integration** hinzufügen.
+3. **Cookit Recipes** installieren und Home Assistant neu starten.
+4. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Cookit Recipes**.
+
+### Manuell
+
+1. `custom_components/cookit_recipes` nach `/config/custom_components/` kopieren.
+2. Home Assistant neu starten.
+3. Integration in der UI hinzufügen.
+
+Beim Einrichten kann optional ein öffentlicher Freigabelink angegeben werden. Er
+wird sofort abgerufen und geparst – das ist gleichzeitig der Verbindungstest. Leer
+lassen erzeugt eine leere Bibliothek; Rezepte kommen später über
+`cookit_recipes.import_recipe`.
+
+## Konfiguration
+
+| Feld | Wann | Beschreibung |
+|---|---|---|
+| Rezept-Freigabelink | Einrichtung | Optionaler `https://home-connect.recipes/<code>/<slug>`-Link, wird einmal importiert. |
+| Wasser ausschließen | Optionen | Entfernt Einträge wie `800 ml Wasser` aus Einkaufslisten. Standard: an. |
+
+Die Option lässt sich später über **Konfigurieren** bzw. den Reconfigure-Flow ändern.
+Es werden keine Zugangsdaten gespeichert.
+
+## Aktionen
+
+### `cookit_recipes.import_recipe`
+
+```yaml
+action: cookit_recipes.import_recipe
+data:
+  url: "https://home-connect.recipes/ua1438f4/champignons-mit-knoblauchsauce"
+response_variable: imported
+```
+
+Response: `source_id`, `name`, `created`, `updated`, `servings`, `ingredients`.
+Erneuter Import aktualisiert den Datensatz und behält gelernte Varianten.
+
+### `cookit_recipes.get_recipe`
+
+```yaml
+action: cookit_recipes.get_recipe
+data:
+  name: "Champignons mit Knoblauchsauce"
+response_variable: recipe
+```
+
+Genau eines von `name` oder `source_id` angeben.
+
+### `cookit_recipes.list_recipes`
+
+```yaml
+action: cookit_recipes.list_recipes
+data:
+  query: "suppe"
+response_variable: matches
+```
+
+### `cookit_recipes.set_variant`
+
+```yaml
+action: cookit_recipes.set_variant
+data:
+  source_id: "134bb299-d3fd-45a1-97d2-e2b9370fa850"
+  variant_id: "840b35ca-8159-47bc-bee7-933a2238a734"
+  appliance: cookit
+response_variable: detected
+```
+
+Unbekannte Source-IDs werden als „pending" gespeichert und beim späteren Import
+automatisch übernommen. Response enthält `known` und `name`.
+
+### `cookit_recipes.get_shopping_list`
+
+```yaml
+action: cookit_recipes.get_shopping_list
+data:
+  recipes:
+    - "Blitz-Gemüsesuppe"
+    - "Rote Linsen-Bolognese"
+response_variable: shopping
+```
+
+Response: `recipes`, `missing`, `ingredients`, `excluded`. Identische Zutaten werden
+dedupliziert; Wasser wird gemäß Option/Parameter gefiltert.
+
+### `cookit_recipes.remove_recipe`
+
+Entfernt ein Rezept per Name oder Source-ID.
+
+### `cookit_recipes.export_data` / `cookit_recipes.import_data`
+
+Backup/Restore und Migration des alten `rezeptbuch.json`-Formats. `import_data`
+akzeptiert ein Exportobjekt, eine Liste von Rezeptdatensätzen oder das alte
+`rezepte`/`links`/`ids`-Objekt.
+
+## Trigger (Events)
+
+- `cookit_recipes_recipe_imported` – `source_id`, `name`, `created`, `updated`
+- `cookit_recipes_recipe_detected` – `source_id`, `variant_id`, `appliance`, `name`, `known`
+
+Beispiel:
+
+```yaml
+trigger:
+  - platform: event
+    event_type: cookit_recipes_recipe_detected
+condition:
+  - condition: template
+    value_template: "{{ not trigger.event.data.known }}"
+action:
+  - action: notify.notify
+    data:
+      message: >-
+        Unbekanntes Rezept {{ trigger.event.data.source_id }}
+        ({{ trigger.event.data.variant_id }})
+```
+
+## Entitäten
+
+| Entität | Beschreibung |
+|---|---|
+| `sensor.cookit_recipes_last_detected_recipe` | Name des zuletzt gemeldeten Rezepts (`none`, `unknown` oder Name). Attribute: `source_id`, `variant_id`, `appliance`, `detected_at`. |
+| `sensor.cookit_recipes_last_import` | Zeitpunkt des letzten erfolgreichen Imports. |
+| `sensor.cookit_recipes_recipe_count` | Anzahl Rezepte (diagnostisch, standardmäßig deaktiviert). |
+
+## Anwendungsfälle
+
+- Wochenplan mit vorhandenen `input_select`-Helfern pflegen und die Einkaufsliste
+  aus der Bibliothek bauen.
+- Eine Automation beobachtet die Source/Variant-Sensoren des Cookits und lernt beim
+  Kochen die Varianten-IDs.
+- Persönliche Rezeptsammlung in Home Assistant für Dashboards, Skripte und Sprach-
+  assistenten.
+- Freigabelink nach einer Seitenänderung neu importieren, ohne YAML anzufassen.
+
+## Datenaktualisierung
+
+Die Bibliothek ist lokal. Es gibt **kein Polling**. Daten ändern sich nur durch
+Aktionen (`import_recipe`, `import_data`, `set_variant`, `remove_recipe`).
+Freigabeseiten werden bei Bedarf mit der gemeinsamen `aiohttp`-Session von Home
+Assistant abgerufen. Entitäten aktualisieren sich sofort nach der Aktion.
+
+## Automationsbeispiele
+
+### Varianten-IDs vom Gerät lernen
+
+Blueprint `blueprints/automation/cookit_recipes/detect_recipe.yaml` oder:
+
+```yaml
+alias: Cookit – Rezept-IDs erfassen
+trigger:
+  - platform: state
+    entity_id: sensor.cookit_rezept_quelle
+    not_to: ["unknown", "unavailable", ""]
+    for: "00:00:05"
+action:
+  - action: cookit_recipes.set_variant
+    data:
+      source_id: "{{ trigger.to_state.state }}"
+      variant_id: "{{ states('sensor.cookit_rezept_variante') }}"
+      appliance: cookit
+    response_variable: result
+  - if:
+      - condition: template
+        value_template: "{{ not result.known }}"
+    then:
+      - action: notify.notify
+        data:
+          message: >-
+            Unbekannt: {{ trigger.to_state.state }}
+            / {{ states('sensor.cookit_rezept_variante') }}
+```
+
+### Wochenplan → Einkaufsliste
+
+```yaml
+alias: Cookit – Wochenplan in die Einkaufsliste
+trigger:
+  - platform: state
+    entity_id:
+      - input_select.wochenplan_montag
+      - input_select.wochenplan_dienstag
+      - input_select.wochenplan_mittwoch
+      - input_select.wochenplan_donnerstag
+      - input_select.wochenplan_freitag
+      - input_select.wochenplan_samstag
+      - input_select.wochenplan_sonntag
+    for: "00:00:20"
+action:
+  - variables:
+      planned: >-
+        {{ ['input_select.wochenplan_montag', 'input_select.wochenplan_dienstag',
+            'input_select.wochenplan_mittwoch', 'input_select.wochenplan_donnerstag',
+            'input_select.wochenplan_freitag', 'input_select.wochenplan_samstag',
+            'input_select.wochenplan_sonntag']
+           | map('states') | reject('in', ['–', 'unknown', 'unavailable', ''])
+           | unique | list }}
+  - action: cookit_recipes.get_shopping_list
+    data:
+      recipes: "{{ planned }}"
+    response_variable: shopping
+  - repeat:
+      for_each: "{{ shopping.ingredients }}"
+      sequence:
+        - action: todo.add_item
+          target:
+            entity_id: todo.shopping_list
+          data:
+            item: "{{ repeat.item }}"
+```
+
+Der Blueprint `blueprints/automation/cookit_recipes/weekplan_shopping_list.yaml`
+verpackt das mit Auswahlfeldern für Helfer und Todo-Liste.
+
+### Rezept auf den Cookit legen
+
+Mit `homeconnect_ws` (lokal) und `select_only`:
+
+```yaml
+action: cookit_recipes.get_recipe
+data:
+  name: "{{ states('input_select.wochenplan_montag') }}"
+response_variable: recipe
+# danach homeconnect_ws.start_program aufrufen mit
+#   program: BSH.Common.Program.GuidedProgram
+#   select_only: true
+#   options:
+#     BSH.Common.Option.Content.SourceId: "{{ recipe.source_id }}"
+#     BSH.Common.Option.Content.VariantId: "{{ recipe.variants.cookit }}"
+```
+
+Ist noch keine Variante bekannt: Rezept einmal in der Home-Connect-App öffnen
+(`recipe.app_link`) und von dort an den Cookit senden. Das Gerät meldet dann die
+Variante, die obige Automation speichert sie.
+
+## Unterstützte Geräte und Funktionen
+
+- **Bosch Cookit (getestet: MCC9555DWC)** über `home_connect_alt` und `homeconnect_ws`.
+- Jeder öffentliche Freigabelink auf `home-connect.recipes`, unabhängig vom Gerät,
+  das ihn erzeugt hat. Ob ein Rezept am Cookit läuft, prüft die Integration nicht.
+- Keine Gerätesteuerung, kein Firmware-Zugriff, kein Cloud-Login.
+
+## Bekannte Grenzen
+
+- Freigabeseiten sind HTML. Der Parser ist getestet, aber der Hersteller kann das
+  Markup ändern. Fehlschläge werden gemeldet; danach neu importieren.
+- Eine `ContentVariantId` steht nicht auf der Freigabeseite. Sie wird nur gelernt,
+  wenn das Gerät sie meldet oder das Rezept einmal in der App geöffnet wird.
+- Die öffentlichen Freigabeseiten sind nicht der vollständige Herstellerkatalog.
+- Mengen sind Text. Einkaufslisten skalieren Portionen nicht automatisch.
+- Der Cookit kann nicht ferngestartet werden; die Bestätigung bleibt am Gerät.
+- Die Integration schreibt nicht selbst in Todo-Listen; das übernimmt deine Automation.
+
+## Fehlerbehebung
+
+| Problem | Prüfen |
+|---|---|
+| `invalid_url` | `https://home-connect.recipes/<code>/<slug>` verwenden, nicht den `qr.home-connect.com`-App-Link. |
+| `cannot_fetch` | Freigabeseite offline, blockiert oder abgelaufen. Im Browser testen. |
+| Rezept bleibt `unknown` | Erst den Freigabelink importieren, dann die Variante erneut per `set_variant` melden. |
+| Variante fehlt beim Start | Rezept einmal in der Home-Connect-App öffnen und die Automation die Variante erfassen lassen. |
+| Rezeptanzahl ändert sich nicht | `sensor.cookit_recipes_recipe_count` ist standardmäßig deaktiviert; aktivieren oder `list_recipes` nutzen. |
+| Wasser steht auf der Liste | Option und `exclude_water`-Parameter prüfen. |
+
+Diagnose: **Einstellungen → Geräte & Dienste → Cookit Recipes → Diagnose
+herunterladen**. Enthält Zähler, Varianten und Rezept-Metadaten, keine vollständigen
+Zutatenlisten.
+
+## Entfernen
+
+1. Eintrag unter **Einstellungen → Geräte & Dienste** entfernen.
+2. `custom_components/cookit_recipes` löschen.
+3. Optional `/config/.storage/cookit_recipes.store` löschen (vorher sichern).
+4. Automationen/Blueprints entfernen, die die Aktionen aufrufen.
+
+## Qualität
+
+Die Integration orientiert sich an der Home-Assistant-Integration-Quality-Scale;
+`custom_components/cookit_recipes/quality_scale.yaml` enthält jede Regel und die
+Begründung für Ausnahmen. Verteilung über HACS, weil ADR-0004 neue Core-Integrationen
+mit Webscraping ausschließt.
+
+## Lizenz
+
+MIT. Nicht mit Bosch, BSH Home Appliances oder Home Connect verbunden.

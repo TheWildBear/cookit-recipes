@@ -1,0 +1,184 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cookit Recipes",
+        "description": "Create the recipe library. You can optionally import one public recipe share link now.",
+        "data": {
+          "share_url": "Recipe share link (optional)"
+        },
+        "data_description": {
+          "share_url": "A public https://home-connect.recipes/... link. Leave empty to start with an empty library."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "That is not a public home-connect.recipes share link.",
+      "cannot_connect": "The share page could not be read. Check the link and try again."
+    },
+    "abort": {
+      "already_configured": "Cookit Recipes is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cookit Recipes options",
+        "data": {
+          "exclude_water": "Exclude water from shopping lists"
+        },
+        "data_description": {
+          "exclude_water": "Remove entries such as \"800 ml Wasser\" because tap water is usually not bought."
+        }
+      }
+    }
+  },
+  "reconfigure": {
+    "step": {
+      "reconfigure": {
+        "title": "Reconfigure Cookit Recipes",
+        "data": {
+          "exclude_water": "Exclude water from shopping lists"
+        },
+        "data_description": {
+          "exclude_water": "Remove entries such as \"800 ml Wasser\" because tap water is usually not bought."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "recipe_count": {
+        "name": "Recipe count"
+      },
+      "last_import": {
+        "name": "Last import"
+      },
+      "last_recipe": {
+        "name": "Last detected recipe"
+      }
+    }
+  },
+  "services": {
+    "import_recipe": {
+      "name": "Import recipe",
+      "description": "Import or update a recipe from a public Home Connect share link.",
+      "fields": {
+        "url": {
+          "name": "Share link",
+          "description": "Public https://home-connect.recipes/... link."
+        }
+      }
+    },
+    "get_recipe": {
+      "name": "Get recipe",
+      "description": "Return one recipe with ingredients, times and content ids.",
+      "fields": {
+        "name": {
+          "name": "Recipe name",
+          "description": "Recipe name (case-insensitive)."
+        },
+        "source_id": {
+          "name": "Source id",
+          "description": "Home Connect ContentSourceId."
+        }
+      }
+    },
+    "list_recipes": {
+      "name": "List recipes",
+      "description": "List recipes, optionally filtered by a search term.",
+      "fields": {
+        "query": {
+          "name": "Search term",
+          "description": "Matches recipe names and source ids."
+        }
+      }
+    },
+    "set_variant": {
+      "name": "Set recipe variant",
+      "description": "Remember the ContentVariantId reported by the appliance for a recipe.",
+      "fields": {
+        "source_id": {
+          "name": "Source id",
+          "description": "Home Connect ContentSourceId."
+        },
+        "variant_id": {
+          "name": "Variant id",
+          "description": "Home Connect ContentVariantId."
+        },
+        "appliance": {
+          "name": "Appliance",
+          "description": "Optional appliance key when more than one Cookit is used."
+        }
+      }
+    },
+    "get_shopping_list": {
+      "name": "Get shopping list",
+      "description": "Merge the ingredients of several recipes into one shopping list.",
+      "fields": {
+        "recipes": {
+          "name": "Recipes",
+          "description": "Recipe names from the library."
+        },
+        "exclude_water": {
+          "name": "Exclude water",
+          "description": "Override the option for this call."
+        }
+      }
+    },
+    "remove_recipe": {
+      "name": "Remove recipe",
+      "description": "Remove one recipe from the library.",
+      "fields": {
+        "name": {
+          "name": "Recipe name",
+          "description": "Recipe name (case-insensitive)."
+        },
+        "source_id": {
+          "name": "Source id",
+          "description": "Home Connect ContentSourceId."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Export data",
+      "description": "Return all recipes and pending variants for backup or migration."
+    },
+    "import_data": {
+      "name": "Import data",
+      "description": "Import recipes from an export or from the legacy recipe book format.",
+      "fields": {
+        "data": {
+          "name": "Data",
+          "description": "Export object, list of recipe records, or a legacy recipe book object."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "The recipe library is not loaded yet."
+    },
+    "invalid_url": {
+      "message": "The URL is not a public home-connect.recipes share link."
+    },
+    "cannot_fetch": {
+      "message": "The share page could not be fetched."
+    },
+    "unknown_recipe": {
+      "message": "Recipe {recipe} is not in the library."
+    },
+    "exactly_one_selector": {
+      "message": "Provide exactly one of name or source id."
+    },
+    "invalid_data": {
+      "message": "The imported data is not valid recipe data."
+    }
+  },
+  "issues": {
+    "initial_import_failed": {
+      "title": "Initial recipe import failed",
+      "description": "The recipe at {url} could not be imported. Use the cookit_recipes.import_recipe action to try again."
+    }
+  }
+}
