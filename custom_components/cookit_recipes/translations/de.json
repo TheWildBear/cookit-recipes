@@ -34,16 +34,36 @@
       "init": {
         "menu_options": {
           "settings": "Einstellungen",
-          "add_recipe": "Rezeptlink hinzufügen"
+          "add_recipe": "Rezeptlink hinzufügen",
+          "add_recipes": "Mehrere Links importieren",
+          "remove_recipe": "Rezept entfernen"
         }
       },
       "settings": {
         "title": "Cookit Recipes – Einstellungen",
         "data": {
-          "exclude_water": "Wasser aus Einkaufslisten entfernen"
+          "exclude_water": "Wasser aus Einkaufslisten entfernen",
+          "exclude_ingredients": "Zusätzlich ignorieren",
+          "capture_enabled": "Rezept-IDs automatisch erfassen",
+          "source_entity": "Sensor für ContentSourceId",
+          "variant_entity": "Sensor für ContentVariantId",
+          "appliance": "Geräteschlüssel",
+          "notify_enabled": "Benachrichtigungen aktivieren",
+          "notify_targets": "Benachrichtigungsziele",
+          "notify_on_import": "Erfolgreichen Import melden",
+          "notify_on_unknown": "Unbekanntes Rezept melden"
         },
         "data_description": {
-          "exclude_water": "Entfernt Einträge wie \"800 ml Wasser\", weil Leitungswasser normalerweise nicht gekauft wird."
+          "exclude_water": "Entfernt Einträge wie 800 ml Wasser aus Einkaufslisten.",
+          "exclude_ingredients": "Komma- oder Zeilenliste; trifft als Teilstring zu, z. B. Salz trifft auch Meersalz.",
+          "capture_enabled": "Hört auf die beiden Sensoren und ordnet neue Rezept-IDs automatisch zu.",
+          "source_entity": "Sensor, der die ContentSourceId meldet.",
+          "variant_entity": "Sensor, der die ContentVariantId meldet.",
+          "appliance": "Schlüssel für die Variantenzuordnung, Standard cookit.",
+          "notify_enabled": "Sendet normale Benachrichtigungen an die ausgewählten Ziele.",
+          "notify_targets": "Verfügbare notify-Services, automatisch gescannt.",
+          "notify_on_import": "Meldet einen erfolgreichen Import über den Service.",
+          "notify_on_unknown": "Meldet unbekannte Rezepte aus der automatischen Erfassung."
         }
       },
       "add_recipe": {
@@ -63,12 +83,68 @@
           "add_recipe": "Nächster Link",
           "finish": "Fertig"
         }
+      },
+      "add_recipes": {
+        "title": "Mehrere Links importieren",
+        "description": "Eine URL pro Zeile. Fehlerhafte Links werden übersprungen und am Ende gemeldet.",
+        "data": {
+          "links": "Freigabelinks"
+        },
+        "data_description": {
+          "links": "Eine URL pro Zeile."
+        }
+      },
+      "batch_done": {
+        "title": "Batch-Import abgeschlossen",
+        "description": "Neu: {created} · Aktualisiert: {updated} · Fehler: {errors}\n{error_list}",
+        "menu_options": {
+          "add_recipes": "Nächster Batch",
+          "finish": "Fertig"
+        }
+      },
+      "remove_recipe": {
+        "title": "Rezept entfernen",
+        "description": "Wähle ein Rezept aus der Bibliothek ({count} Einträge).",
+        "data": {
+          "name": "Rezept"
+        },
+        "data_description": {
+          "name": "Das Rezept, das entfernt werden soll."
+        }
+      },
+      "remove_recipe_confirm": {
+        "title": "Rezept löschen?",
+        "description": "Rezept {name} wirklich aus der Bibliothek entfernen? Die Content-IDs und Varianten werden ebenfalls gelöscht.",
+        "data": {
+          "confirm": "Ja, löschen"
+        },
+        "data_description": {
+          "confirm": "Bestätigt das Löschen."
+        }
+      },
+      "remove_done": {
+        "title": "Rezept entfernt",
+        "description": "Rezept {name} wurde entfernt. Weitere Rezepte entfernen oder fertig.",
+        "menu_options": {
+          "remove_recipe": "Weiteres Rezept entfernen",
+          "finish": "Fertig"
+        }
       }
     },
     "error": {
       "invalid_url": "Das ist kein öffentlicher home-connect.recipes-Freigabelink.",
       "cannot_connect": "Die Freigabeseite konnte nicht gelesen werden. Prüfe den Link und versuche es erneut.",
-      "not_loaded": "Die Rezeptbibliothek ist noch nicht geladen. Versuche es später erneut."
+      "not_loaded": "Die Rezeptbibliothek ist noch nicht geladen. Versuche es später erneut.",
+      "capture_entities_required": "Für die automatische Erfassung müssen beide Sensoren ausgewählt sein.",
+      "notify_targets_required": "Für Benachrichtigungen muss mindestens ein Ziel ausgewählt sein.",
+      "no_links": "Bitte mindestens einen Freigabelink einfügen.",
+      "unknown_recipe": "Das Rezept ist nicht mehr in der Bibliothek.",
+      "not_confirmed": "Bitte das Löschen bestätigen."
+    },
+    "abort": {
+      "not_loaded": "Die Rezeptbibliothek ist nicht geladen.",
+      "no_recipes": "Die Rezeptbibliothek ist leer.",
+      "unknown_recipe": "Das Rezept ist nicht mehr in der Bibliothek."
     }
   },
   "entity": {
@@ -178,6 +254,24 @@
           "description": "Exportobjekt, Liste von Rezeptdatensätzen oder altes Rezeptbuch-Objekt."
         }
       }
+    },
+    "refresh_recipe": {
+      "name": "Rezept aktualisieren",
+      "description": "Lädt ein Rezept erneut von seiner gespeicherten Freigabeseite.",
+      "fields": {
+        "name": {
+          "name": "Rezeptname",
+          "description": "Rezeptname (Groß-/Kleinschreibung egal)."
+        },
+        "source_id": {
+          "name": "Source-ID",
+          "description": "Home-Connect-ContentSourceId."
+        }
+      }
+    },
+    "refresh_all": {
+      "name": "Alle Rezepte aktualisieren",
+      "description": "Lädt alle Rezepte mit gespeicherter Freigabeseite neu. Rezepte ohne Link werden übersprungen."
     }
   },
   "exceptions": {

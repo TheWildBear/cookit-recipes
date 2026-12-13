@@ -7,6 +7,10 @@ answers questions about them, and helps you plan meals and shopping lists.
 > This project is unofficial and not affiliated with Bosch, BSH or Home Connect.
 > It contains no vendor data; recipes are imported by you from public share links.
 
+**Full step-by-step guide:** [docs/GUIDE.md](docs/GUIDE.md) – installation,
+every setting, batch import, automatic capture, notifications, shopping lists,
+week plan, refresh/remove, migration and troubleshooting.
+
 **This integration does not control the appliance.** Use it together with:
 
 - [Home Connect Alt](https://github.com/ekutner/home-connect-hass) for cloud
@@ -25,6 +29,12 @@ the final confirmation always happens on the appliance.
   the integration can map it to a name and remember the `ContentVariantId`.
 - **Shopping lists without copy/paste:** ask for the ingredients of the week and
   feed them into your own todo list.
+- **Automatic recipe-id capture:** optionally listen to the Cookit source and
+  variant sensors and learn new recipes while you cook.
+- **Batch import, refresh and remove:** manage links from the UI, refresh one or
+  all recipes, remove recipes with confirmation.
+- **Optional normal notifications:** choose any available `notify.*` target
+  from a scanned list; failures stay as persistent Home Assistant notifications.
 - **Works with any device integration:** the library is decoupled; it only
   exposes data and actions. Your automations decide how a recipe gets to the
   Cookit.
@@ -61,6 +71,12 @@ import, choose **Next link** or **Finish**.
 |---|---|---|
 | Recipe share link | setup | Optional `https://home-connect.recipes/<code>/<slug>` link, imported once. |
 | Exclude water | options | Remove entries such as `800 ml Wasser` from shopping lists. Default: on. |
+| Also ignore | options | Comma/line list of extra ingredient terms (substring match). |
+| Automatic capture | options | Source/variant sensors and appliance key; disabled by default. |
+| Notifications | options | Enable, choose scanned `notify.*` targets, choose import/unknown events. |
+
+The options menu also contains **Add recipe link**, **Import several links** and
+**Remove recipe**. All details are in [docs/GUIDE.md](docs/GUIDE.md).
 
 You can change the option later via **Configure** or the reconfigure flow. No
 credentials are stored.
@@ -140,7 +156,13 @@ Response: `recipes`, `missing`, `ingredients`, `excluded`.
 
 ### `cookit_recipes.remove_recipe`
 
-Remove one recipe by name or source id.
+Remove one recipe by name or source id. The options menu offers the same with a
+confirmation step.
+
+### `cookit_recipes.refresh_recipe` / `cookit_recipes.refresh_all`
+
+Reload one recipe or every recipe that has a stored share URL. Recipes without
+a URL are skipped. No automatic interval.
 
 ### `cookit_recipes.export_data` / `cookit_recipes.import_data`
 
@@ -336,6 +358,11 @@ ingredient text.
 3. Optional: delete the stored data in
    `/config/.storage/cookit_recipes.store` (backup it first).
 4. Remove your automations/blueprints that call the actions.
+
+## Full documentation
+
+- [docs/GUIDE.md](docs/GUIDE.md) – English user guide.
+- [docs/GUIDE.de.md](docs/GUIDE.de.md) – deutsches Benutzerhandbuch.
 
 ## Quality
 

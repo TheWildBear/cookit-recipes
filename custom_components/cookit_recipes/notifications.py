@@ -1,0 +1,92 @@
+"""Notification helpers for the Cookit Recipes integration."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
+
+from .const import (
+    CONF_NOTIFY_ENABLED,
+    CONF_NOTIFY_ON_IMPORT,
+    CONF_NOTIFY_ON_UNKNOWN,
+    CONF_NOTIFY_TARGETS,
+    DEFAULT_NOTIFY_ENABLED,
+    DEFAULT_NOTIFY_ON_IMPORT,
+    DEFAULT_NOTIFY_ON_UNKNOWN,
+)
+from .models import RecipeRecord
+
+_LOGGER = logging.getLogger(__name__)
+
+
+async def async_notify_import(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    record: RecipeRecord,
+    *,
+    created: bool,
+) -> None:
+    """Send a normal notification after a successful service import."""
+    if not options.get(CONF_NOTIFY_ENABLED, DEFAULT_NOTIFY_ENABLED):
+        return
+    if not options.get(CONF_NOTIFY_ON_IMPORT, DEFAULT_NOTIFY_ON_IMPORT):
+        return
+    action = "importiert" if created else "aktualisiert"
+    await _async_notify(
+        hass,
+        options,
+        "Cookit-Rezept importiert",
+        f"{record.name} wurde {action}.",
+    )
+
+
+async def async_notify_unknown(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    source_id: str,
+    variant_id: str,
+) -> None:
+    """Send a normal notification for an unknown recipe detection."""
+    if not options.get(CONF_NOTIFY_ENABLED, DEFAULT_NOTIFY_ENABLED):
+        return
+    if not options.get(CONF_NOTIFY_ON_UNKNOWN, DEFAULT_NOTIFY_ON_UNKNOWN):
+        return
+    await _async_notify(
+        hass,
+        options,
+        "Neues Cookit-Rezept erkannt",
+        (
+            f"Quelle: {source_id}\nVariante: {variant_id}\n\n"
+            "Das Rezept ist noch nicht in cookit_recipes. "
+            "In der Home-Connect-App teilen und den Link mit "
+            "cookit_recipes.import_recipe importieren."
+        ),
+    )
+
+
+async def _async_notify(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    title: str,
+    message: str,
+) -> None:
+    targets = options.get(CONF_NOTIFY_TARGETS) or []
+    if not isinstance(targets, (list, tuple)):
+        return
+    for target in targets:
+        if not isinstance(target, str) or "." not in target:
+            continue
+        domain, service = target.split(".", 1)
+        try:
+            await hass.services.async_call(
+                domain,
+                service,
+                {"title": title, "message": message},
+                blocking=False,
+            )
+        except (HomeAssistantError, ServiceNotFound) as err:
+            _LOGGER.warning("Notification target %s failed: %s", target, err)

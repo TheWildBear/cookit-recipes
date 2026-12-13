@@ -7,6 +7,11 @@ für Wochenplan, Einkaufslisten und die Zuordnung der Geräte-IDs bereitgestellt
 > Inoffiziell, nicht mit Bosch, BSH oder Home Connect verbunden. Es werden keine
 > Herstellerdaten ausgeliefert; Rezepte importierst du selbst aus öffentlichen Links.
 
+**Vollständige Schritt-für-Schritt-Anleitung:** [docs/GUIDE.de.md](docs/GUIDE.de.md)
+– Installation, jede Einstellung, Batch-Import, Auto-Erfassung,
+Benachrichtigungen, Einkaufslisten, Wochenplan, Aktualisieren/Entfernen,
+Migration und Fehlerbehebung.
+
 **Die Integration steuert kein Gerät.** Für die Geräteanbindung nutzt du:
 
 - [Home Connect Alt](https://github.com/ekutner/home-connect-hass) für Cloud-Status
@@ -25,6 +30,12 @@ Bestätigung erfolgt immer am Gerät.
   die `ContentVariantId` wird gespeichert.
 - **Einkaufsliste ohne Copy/Paste:** Zutaten der Woche als Response abrufen und in
   eine eigene Todo-Liste schreiben.
+- **Automatische Rezept-ID-Erfassung:** optional die Source-/Variant-Sensoren
+  beobachten und neue Rezepte beim Kochen lernen.
+- **Batch-Import, Aktualisieren, Entfernen:** Links über die UI verwalten, ein
+  oder alle Rezepte aktualisieren, Rezepte mit Bestätigung entfernen.
+- **Optionale normale Benachrichtigungen:** Ziele aus einer gescannten
+  `notify.*`-Liste wählen; Fehler bleiben persistente HA-Benachrichtigungen.
 - **Unabhängig von der Geräteintegration:** Die Bibliothek liefert nur Daten und
   Aktionen; deine Automation entscheidet, wie das Rezept auf den Cookit kommt.
 
@@ -58,6 +69,12 @@ lädt und importiert ihn. Danach **Nächster Link** oder **Fertig** wählen.
 |---|---|---|
 | Rezept-Freigabelink | Einrichtung | Optionaler `https://home-connect.recipes/<code>/<slug>`-Link, wird einmal importiert. |
 | Wasser ausschließen | Optionen | Entfernt Einträge wie `800 ml Wasser` aus Einkaufslisten. Standard: an. |
+| Zusätzlich ignorieren | Optionen | Komma-/Zeilenliste weiterer Zutatenbegriffe (Teilstring). |
+| Auto-Erfassung | Optionen | Source-/Variant-Sensoren und Geräteschlüssel; standardmäßig aus. |
+| Benachrichtigungen | Optionen | Aktivieren, gescannte `notify.*`-Ziele und Ereignisse wählen. |
+
+Das Optionsmenü enthält zusätzlich **Rezeptlink hinzufügen**, **Mehrere Links
+importieren** und **Rezept entfernen**. Details: [docs/GUIDE.de.md](docs/GUIDE.de.md).
 
 Die Option lässt sich später über **Konfigurieren** bzw. den Reconfigure-Flow ändern.
 Es werden keine Zugangsdaten gespeichert.
@@ -126,7 +143,13 @@ dedupliziert; Wasser wird gemäß Option/Parameter gefiltert.
 
 ### `cookit_recipes.remove_recipe`
 
-Entfernt ein Rezept per Name oder Source-ID.
+Entfernt ein Rezept per Name oder Source-ID. Das Optionsmenü bietet dasselbe mit
+Bestätigungsschritt.
+
+### `cookit_recipes.refresh_recipe` / `cookit_recipes.refresh_all`
+
+Lädt ein Rezept oder alle Rezepte mit gespeicherter Freigabeseite neu. Rezepte
+ohne URL werden übersprungen. Kein automatisches Intervall.
 
 ### `cookit_recipes.export_data` / `cookit_recipes.import_data`
 
@@ -313,6 +336,11 @@ Zutatenlisten.
 2. `custom_components/cookit_recipes` löschen.
 3. Optional `/config/.storage/cookit_recipes.store` löschen (vorher sichern).
 4. Automationen/Blueprints entfernen, die die Aktionen aufrufen.
+
+## Vollständige Dokumentation
+
+- [docs/GUIDE.de.md](docs/GUIDE.de.md) – deutsches Benutzerhandbuch.
+- [docs/GUIDE.md](docs/GUIDE.md) – englische Fassung.
 
 ## Qualität
 

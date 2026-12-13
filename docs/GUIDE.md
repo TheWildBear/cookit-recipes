@@ -1,0 +1,422 @@
+# Cookit Recipes – User Guide
+
+This guide walks through installation, settings, daily use, automations and
+troubleshooting without requiring an AI assistant.
+
+## 1. What this integration does
+
+Cookit Recipes is a **recipe library for Home Assistant**.
+
+It:
+
+- imports recipes from public Home Connect share links,
+- stores ingredients, portions, times, app links and content ids locally,
+- maps appliance-reported `ContentSourceId` / `ContentVariantId` to recipes,
+- returns merged ingredient lists for shopping lists,
+- lets you refresh, batch import, remove and inspect recipes.
+
+It does **not**:
+
+- control the Cookit,
+- start programs remotely (the appliance does not allow it),
+- log in to the Bosch/BSH cloud,
+- download the complete vendor catalogue.
+
+For appliance control use one of:
+
+- [Home Connect Alt](https://github.com/ekutner/home-connect-hass) for cloud
+  status and power,
+- [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) for
+  the local WebSocket channel and recipe selection.
+
+The Cookit always asks for confirmation on its display.
+
+## 2. Requirements
+
+- Home Assistant 2026.6 or newer.
+- A public recipe share link from the Home Connect app or
+  `home-connect.recipes` (format: `https://home-connect.recipes/<code>/<slug>`).
+- Optional: `home_connect_alt` and/or `homeconnect_ws` for appliance interaction.
+
+## 3. Installation
+
+### HACS (recommended)
+
+1. Open **HACS → Integrations**.
+2. Open the three-dot menu → **Custom repositories**.
+3. Add `https://github.com/TheWildBear/cookit-recipes` and choose **Integration**.
+4. Install **Cookit Recipes**.
+5. Restart Home Assistant.
+6. Go to **Settings → Devices & services → Add integration → Cookit Recipes**.
+
+### Manual
+
+1. Copy the folder `custom_components/cookit_recipes` from the release archive
+   into `/config/custom_components/`.
+2. Restart Home Assistant.
+3. Add the integration in the UI.
+
+## 4. First setup
+
+The setup dialog has one optional field: a recipe share link.
+
+- Paste a public `home-connect.recipes` link to import one recipe immediately.
+- Leave it empty to create an empty library.
+
+The link is fetched and parsed immediately, so a typo is caught during setup.
+
+After setup you get:
+
+- a **Cookit Recipes** service device,
+- `sensor.cookit_recipes_last_detected_recipe`,
+- `sensor.cookit_recipes_last_import`,
+- `sensor.cookit_recipes_recipe_count` (diagnostic, disabled by default).
+
+## 5. Settings
+
+Open **Settings → Devices & services → Cookit Recipes → Configure**.
+
+The menu contains:
+
+- **Settings**
+- **Add recipe link**
+- **Import several links**
+- **Remove recipe**
+
+### Settings reference
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Exclude water from shopping lists | on | Removes lines such as `800 ml Wasser`. |
+| Also ignore | empty | Comma or line separated terms. Case-insensitive substring match. `Salz` also matches `Meersalz`. |
+| Capture recipe ids automatically | off | Listens to the two sensors below and stores reported source/variant ids. |
+| ContentSourceId sensor | none | A sensor whose state is the recipe source id, e.g. `sensor.cookit_rezept_quelle`. |
+| ContentVariantId sensor | none | A sensor whose state is the variant id, e.g. `sensor.cookit_rezept_variante`. |
+| Appliance key | `cookit` | Key used for variant mapping. Change it for a second Cookit. |
+| Enable notifications | off | Sends normal notifications to the selected targets. |
+| Notification targets | empty | Multi-select of all available `notify.*` services. The list is scanned when the settings form opens. `notify.send_message` is excluded because it needs a different data shape. |
+| Notify on successful import | on | Sends a notification after a successful import through the action. Config-flow imports show their own success page and do not notify. |
+| Notify on unknown recipe | on | Sends a notification when automatic capture sees a source id that is not in the library. |
+
+If automatic capture is enabled without both sensors, or notifications are
+enabled without a target, saving is refused with a validation error.
+
+## 6. Import recipes
+
+### One link
+
+1. Open **Configure → Add recipe link**.
+2. Paste the share link.
+3. Submit. The recipe is imported or updated (by `source_id`).
+4. Choose **Next link** or **Finish**.
+
+### Several links
+
+1. Open **Configure → Import several links**.
+2. Paste one URL per line.
+3. Submit. The result shows new, updated and failed counts.
+4. Choose **Next batch** or **Finish**.
+
+Invalid lines are skipped; the summary counts them. A failed line does not stop
+the rest of the batch.
+
+### From the dashboard
+
+Create an `input_text` helper and a script:
+
+```yaml
+# Helper: input_text.cookit_rezeptlink, max 255, icon mdi:link
+# Script: script.cookit_rezept_link_importieren
+alias: Cookit → Rezeptlink importieren
+sequence:
+  - variables:
+      link: "{{ states('input_text.cookit_rezeptlink') | trim }}"
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ link | length > 0 }}"
+        sequence:
+          - action: cookit_recipes.import_recipe
+            data:
+              url: "{{ link }}"
+            response_variable: ergebnis
+            continue_on_error: true
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ ergebnis is defined }}"
+                sequence:
+                  - action: input_text.set_value
+                    target:
+                      entity_id: input_text.cookit_rezeptlink
+                    data:
+                      value: ""
+              - conditions:
+                  - condition: template
+                    value_template: "{{ ergebnis is not defined }}"
+                sequence:
+                  - action: persistent_notification.create
+                    data:
+                      notification_id: cookit_rezeptlink_fehler
+                      title: Cookit-Rezeptlink fehlgeschlagen
+                      message: "Der Link konnte nicht importiert werden: {{ link }}"
+    default:
+      - action: persistent_notification.create
+        data:
+          notification_id: cookit_rezeptlink_fehler
+          title: Kein Cookit-Rezeptlink
+          message: Bitte zuerst einen Freigabelink einfügen.
+```
+
+Add an entities card with the helper and a button that calls
+`script.cookit_rezept_link_importieren`.
+
+### Link formats
+
+Accepted:
+
+```text
+https://home-connect.recipes/8ttf0ws9/beet-wellington
+```
+
+Not accepted:
+
+- `https://qr.home-connect.com/...` (app link without recipe content),
+- links from other hosts,
+- local files.
+
+## 7. Automatic recipe-id capture
+
+The Cookit reports two ids when you open or start a recipe:
+
+- `ContentSourceId` identifies the recipe,
+- `ContentVariantId` selects the appliance variant.
+
+Enable **Capture recipe ids automatically** and select the two sensors. The
+integration waits 5 seconds after the source changes, then stores the pair.
+
+If the recipe is unknown, it sends a normal notification to your selected
+targets (when notifications are enabled).
+
+This replaces the old capture automation. The integration **does not disable
+the old automation for you**; disable it manually after testing, otherwise you
+may receive duplicate notifications.
+
+## 8. Notifications
+
+Notifications are normal `notify.*` service calls. The target list is scanned
+from Home Assistant when the settings form opens, so new mobile-app targets
+appear without editing YAML.
+
+- Successful import through `import_recipe` → notification (if enabled).
+- Unknown recipe from automatic capture → notification (if enabled).
+- Import failures → **persistent notification only**, never a push.
+- Config-flow imports → no notification; the dialog shows success.
+
+## 9. Shopping lists
+
+`cookit_recipes.get_shopping_list` returns:
+
+- `recipes` – resolved recipe names,
+- `missing` – names not in the library,
+- `ingredients` – deduplicated lines,
+- `excluded` – water/pantry lines removed by settings.
+
+Example automation:
+
+```yaml
+alias: Cookit – Wochenplan in die Einkaufsliste
+trigger:
+  - platform: state
+    entity_id:
+      - input_select.wochenplan_montag
+      - input_select.wochenplan_dienstag
+      - input_select.wochenplan_mittwoch
+      - input_select.wochenplan_donnerstag
+      - input_select.wochenplan_freitag
+      - input_select.wochenplan_samstag
+      - input_select.wochenplan_sonntag
+    for: "00:00:20"
+action:
+  - variables:
+      planned: >-
+        {{ ['input_select.wochenplan_montag', 'input_select.wochenplan_dienstag',
+            'input_select.wochenplan_mittwoch', 'input_select.wochenplan_donnerstag',
+            'input_select.wochenplan_freitag', 'input_select.wochenplan_samstag',
+            'input_select.wochenplan_sonntag']
+           | map('states') | reject('in', ['–', 'unknown', 'unavailable', ''])
+           | unique | list }}
+  - action: cookit_recipes.get_shopping_list
+    data:
+      recipes: "{{ planned }}"
+    response_variable: shopping
+  - repeat:
+      for_each: "{{ shopping.ingredients }}"
+      sequence:
+        - action: todo.add_item
+          target:
+            entity_id: todo.shopping_list
+          data:
+            item: "{{ repeat.item }}"
+```
+
+The integration never writes into a todo list itself.
+
+## 10. Week plan
+
+The integration does not own your week-plan helpers. You can keep
+`input_select.wochenplan_*`.
+
+Because `input_select` options are static, a sync script can update them from
+the library:
+
+```yaml
+alias: Cookit → Wochenplan-Rezepte synchronisieren
+sequence:
+  - action: cookit_recipes.list_recipes
+    data: {}
+    response_variable: buch
+  - variables:
+      optionen: "{{ ['–'] + (buch['recipes'] | map(attribute='name') | list) }}"
+      ziele:
+        - input_select.wochenplan_montag
+        - input_select.wochenplan_dienstag
+        - input_select.wochenplan_mittwoch
+        - input_select.wochenplan_donnerstag
+        - input_select.wochenplan_freitag
+        - input_select.wochenplan_samstag
+        - input_select.wochenplan_sonntag
+  - repeat:
+      for_each: "{{ ziele }}"
+      sequence:
+        - variables:
+            aktuell: "{{ states(repeat.item) }}"
+        - choose:
+            - conditions:
+                - condition: template
+                  value_template: "{{ aktuell not in optionen }}"
+              sequence:
+                - action: input_select.select_option
+                  target:
+                    entity_id: "{{ repeat.item }}"
+                  data:
+                    option: "–"
+        - action: input_select.set_options
+          target:
+            entity_id: "{{ repeat.item }}"
+          data:
+            options: "{{ optionen }}"
+```
+
+`input_select.set_options` is runtime-only. Add an automation on
+`homeassistant_started` that calls this script; then the options are restored
+after each restart. This is intentionally not a helper-config rewrite.
+
+## 11. Put a recipe on the Cookit
+
+With `homeconnect_ws` and `select_only` support:
+
+```yaml
+action: cookit_recipes.get_recipe
+data:
+  name: "{{ states('input_select.wochenplan_montag') }}"
+response_variable: recipe
+# then call homeconnect_ws.start_program
+# program: BSH.Common.Program.GuidedProgram
+# select_only: true
+# options:
+#   BSH.Common.Option.Content.SourceId: "{{ recipe.source_id }}"
+#   BSH.Common.Option.Content.VariantId: "{{ recipe.variants.cookit }}"
+```
+
+If the variant is missing, the integration can only send the app link. Open the
+recipe in the Home Connect app once; the appliance reports the variant and
+automatic capture stores it.
+
+## 12. Refresh and remove
+
+- **Refresh one:** `cookit_recipes.refresh_recipe` with `name` or `source_id`.
+  Recipes without a stored share URL are skipped.
+- **Refresh all:** `cookit_recipes.refresh_all`; returns updated, skipped and
+  failed counts. No automatic interval.
+- **Remove:** **Configure → Remove recipe**, choose the recipe, confirm.
+  Removing a recipe does not update week-plan options automatically; run the
+  sync script afterwards.
+
+## 13. Migration from the old recipe book
+
+If you used an older JSON book, call:
+
+```yaml
+action: cookit_recipes.import_data
+data:
+  data: !include cookit/rezeptbuch.json
+```
+
+The legacy format is an object with `rezepte`, `links` and `ids`. Existing
+variants are preserved. Import is idempotent: running it twice updates rather
+than duplicates.
+
+## 14. Entities, actions and events
+
+### Entities
+
+- `sensor.cookit_recipes_last_detected_recipe` – name, attributes `source_id`,
+  `variant_id`, `appliance`, `detected_at`.
+- `sensor.cookit_recipes_last_import` – timestamp.
+- `sensor.cookit_recipes_recipe_count` – count, diagnostic and disabled by
+  default.
+
+### Actions
+
+- `import_recipe(url)`
+- `get_recipe(name|source_id)`
+- `list_recipes(query)`
+- `set_variant(source_id, variant_id, appliance)`
+- `get_shopping_list(recipes, exclude_water)`
+- `remove_recipe(name|source_id)`
+- `refresh_recipe(name|source_id)`
+- `refresh_all`
+- `export_data`
+- `import_data(data)`
+
+### Events
+
+- `cookit_recipes_recipe_imported`
+- `cookit_recipes_recipe_detected`
+
+## 15. Troubleshooting
+
+| Problem | Check |
+|---|---|
+| `invalid_url` | Use the `home-connect.recipes` share page, not the app QR link. |
+| `cannot_connect` | Page offline, blocked or changed. Test the link in a browser. |
+| Recipe stays unknown | Import its share link, then capture the variant again. |
+| No notification | Notifications enabled? Target selected? `notify_on_import`/`notify_on_unknown` on? |
+| Notification target missing | The target list is scanned live; pick the target again in settings. |
+| Week-plan options reset after restart | Add the startup automation for the sync script. |
+| Variant missing when selecting | Open the recipe once in the Home Connect app. |
+| Count sensor unavailable | It is diagnostic and disabled by default; enable it in the entity settings. |
+| Old sensors still referenced | Update dashboards/automations to the new `cookit_recipes` entities. |
+
+Diagnostics: **Settings → Devices & services → Cookit Recipes → Download
+diagnostics**.
+
+## 16. Known limitations
+
+- Share pages are HTML; vendor changes can break the parser.
+- The public share pages are not the full app catalogue.
+- Variant ids cannot be derived from a share page.
+- Ingredient quantities are text; no portion scaling.
+- The Cookit cannot start remotely.
+- Week-plan option sync is runtime-only and needs the startup automation.
+- Persistent notifications are used for import errors; normal notifications are
+  optional.
+
+## 17. Quality and licence
+
+The integration follows the Home Assistant integration quality scale; see
+`custom_components/cookit_recipes/quality_scale.yaml`. It is distributed via
+HACS because ADR-0004 does not allow new core integrations that scrape
+websites. MIT licence; unofficial project, not affiliated with Bosch, BSH or
+Home Connect.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -12,14 +13,29 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import InvalidRecipeUrl, RecipeError, async_fetch_recipe
 from .const import (
+    CONF_APPLIANCE,
+    CONF_CAPTURE_ENABLED,
+    CONF_EXCLUDE_INGREDIENTS,
     CONF_EXCLUDE_WATER,
     CONF_INITIAL_URL,
+    CONF_NOTIFY_ENABLED,
+    CONF_NOTIFY_ON_IMPORT,
+    CONF_NOTIFY_ON_UNKNOWN,
+    CONF_NOTIFY_TARGETS,
     CONF_SHARE_URL,
+    CONF_SOURCE_ENTITY,
+    CONF_VARIANT_ENTITY,
+    DEFAULT_APPLIANCE,
+    DEFAULT_CAPTURE_ENABLED,
     DEFAULT_EXCLUDE_WATER,
+    DEFAULT_NOTIFY_ENABLED,
+    DEFAULT_NOTIFY_ON_IMPORT,
+    DEFAULT_NOTIFY_ON_UNKNOWN,
     DOMAIN,
     NAME,
 )
@@ -30,6 +46,12 @@ OPTIONS_SCHEMA = vol.Schema(
         vol.Optional(CONF_EXCLUDE_WATER, default=DEFAULT_EXCLUDE_WATER): cv.boolean,
     }
 )
+
+
+def _split_terms(value: Any) -> list[str]:
+    if not isinstance(value, str):
+        return []
+    return [part.strip() for part in re.split(r"[,;\n]+", value) if part.strip()]
 
 
 class CookitRecipesConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -97,26 +119,136 @@ class CookitRecipesConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class CookitRecipesOptionsFlow(OptionsFlow):
-    """Manage settings and import recipe links."""
+    """Manage settings, imports, removals and maintenance."""
 
     _imported_name: str | None = None
+    _batch_created: int = 0
+    _batch_updated: int = 0
+    _batch_errors: list[str] | None = None
+    _remove_name: str | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the options menu."""
-        return self.async_show_menu(step_id="init", menu_options=["settings", "add_recipe"])
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["settings", "add_recipe", "add_recipes", "remove_recipe"],
+        )
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the shopping-list options."""
+        """Change integration settings."""
+        schema = self._settings_schema()
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            options = dict(self.config_entry.options)
+            options.update(user_input)
+            options[CONF_EXCLUDE_INGREDIENTS] = _split_terms(
+                user_input.get(CONF_EXCLUDE_INGREDIENTS, "")
+            )
+            options[CONF_EXCLUDE_WATER] = bool(
+                user_input.get(CONF_EXCLUDE_WATER, DEFAULT_EXCLUDE_WATER)
+            )
+            options[CONF_CAPTURE_ENABLED] = bool(
+                user_input.get(CONF_CAPTURE_ENABLED, DEFAULT_CAPTURE_ENABLED)
+            )
+            options[CONF_NOTIFY_ENABLED] = bool(
+                user_input.get(CONF_NOTIFY_ENABLED, DEFAULT_NOTIFY_ENABLED)
+            )
+            options[CONF_NOTIFY_ON_IMPORT] = bool(
+                user_input.get(CONF_NOTIFY_ON_IMPORT, DEFAULT_NOTIFY_ON_IMPORT)
+            )
+            options[CONF_NOTIFY_ON_UNKNOWN] = bool(
+                user_input.get(CONF_NOTIFY_ON_UNKNOWN, DEFAULT_NOTIFY_ON_UNKNOWN)
+            )
+            options[CONF_APPLIANCE] = (
+                str(user_input.get(CONF_APPLIANCE, "")).strip() or DEFAULT_APPLIANCE
+            )
+            if options[CONF_CAPTURE_ENABLED] and not (
+                options.get(CONF_SOURCE_ENTITY) and options.get(CONF_VARIANT_ENTITY)
+            ):
+                errors["base"] = "capture_entities_required"
+            if options[CONF_NOTIFY_ENABLED] and not options.get(CONF_NOTIFY_TARGETS):
+                errors["base"] = "notify_targets_required"
+            if not errors:
+                return self.async_create_entry(data=options)
+            return self.async_show_form(
+                step_id="settings",
+                data_schema=self.add_suggested_values_to_schema(schema, options),
+                errors=errors,
+            )
         return self.async_show_form(
             step_id="settings",
             data_schema=self.add_suggested_values_to_schema(
-                OPTIONS_SCHEMA, self.config_entry.options
+                schema, self._settings_suggested()
             ),
         )
+
+    def _settings_schema(self) -> vol.Schema:
+        notify_options = self._notify_targets()
+        return vol.Schema(
+            {
+                vol.Optional(
+                    CONF_EXCLUDE_WATER, default=DEFAULT_EXCLUDE_WATER
+                ): cv.boolean,
+                vol.Optional(
+                    CONF_EXCLUDE_INGREDIENTS, default=""
+                ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+                vol.Optional(
+                    CONF_CAPTURE_ENABLED, default=DEFAULT_CAPTURE_ENABLED
+                ): cv.boolean,
+                vol.Optional(CONF_SOURCE_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor")
+                ),
+                vol.Optional(CONF_VARIANT_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor")
+                ),
+                vol.Optional(CONF_APPLIANCE, default=DEFAULT_APPLIANCE): cv.string,
+                vol.Optional(
+                    CONF_NOTIFY_ENABLED, default=DEFAULT_NOTIFY_ENABLED
+                ): cv.boolean,
+                vol.Optional(CONF_NOTIFY_TARGETS): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=notify_options,
+                        multiple=True,
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Optional(
+                    CONF_NOTIFY_ON_IMPORT, default=DEFAULT_NOTIFY_ON_IMPORT
+                ): cv.boolean,
+                vol.Optional(
+                    CONF_NOTIFY_ON_UNKNOWN, default=DEFAULT_NOTIFY_ON_UNKNOWN
+                ): cv.boolean,
+            }
+        )
+
+    def _settings_suggested(self) -> dict[str, Any]:
+        options = self.config_entry.options
+        terms = options.get(CONF_EXCLUDE_INGREDIENTS) or []
+        return {
+            CONF_EXCLUDE_WATER: options.get(CONF_EXCLUDE_WATER, DEFAULT_EXCLUDE_WATER),
+            CONF_EXCLUDE_INGREDIENTS: ", ".join(str(term) for term in terms),
+            CONF_CAPTURE_ENABLED: options.get(CONF_CAPTURE_ENABLED, DEFAULT_CAPTURE_ENABLED),
+            CONF_SOURCE_ENTITY: options.get(CONF_SOURCE_ENTITY),
+            CONF_VARIANT_ENTITY: options.get(CONF_VARIANT_ENTITY),
+            CONF_APPLIANCE: options.get(CONF_APPLIANCE, DEFAULT_APPLIANCE),
+            CONF_NOTIFY_ENABLED: options.get(CONF_NOTIFY_ENABLED, DEFAULT_NOTIFY_ENABLED),
+            CONF_NOTIFY_TARGETS: options.get(CONF_NOTIFY_TARGETS) or [],
+            CONF_NOTIFY_ON_IMPORT: options.get(CONF_NOTIFY_ON_IMPORT, DEFAULT_NOTIFY_ON_IMPORT),
+            CONF_NOTIFY_ON_UNKNOWN: options.get(
+                CONF_NOTIFY_ON_UNKNOWN, DEFAULT_NOTIFY_ON_UNKNOWN
+            ),
+        }
+
+    def _notify_targets(self) -> list[str]:
+        services = self.hass.services.async_services().get("notify", {})
+        targets = {
+            f"notify.{name}" for name in services if name != "send_message"
+        }
+        configured = self.config_entry.options.get(CONF_NOTIFY_TARGETS) or []
+        targets.update(str(target) for target in configured if isinstance(target, str))
+        return sorted(targets)
 
     async def async_step_add_recipe(
         self, user_input: dict[str, Any] | None = None
@@ -158,6 +290,139 @@ class CookitRecipesOptionsFlow(OptionsFlow):
             step_id="add_recipe_done",
             menu_options=["add_recipe", "finish"],
             description_placeholders={"name": self._imported_name or ""},
+        )
+
+    async def async_step_add_recipes(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Import several links at once."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            urls = [
+                line.strip()
+                for line in str(user_input.get("links", "")).splitlines()
+                if line.strip()
+            ]
+            if not urls:
+                errors["base"] = "no_links"
+            else:
+                coordinator = getattr(self.config_entry, "runtime_data", None)
+                if not isinstance(coordinator, CookitRecipesCoordinator):
+                    errors["base"] = "not_loaded"
+                else:
+                    self._batch_created = 0
+                    self._batch_updated = 0
+                    self._batch_errors = []
+                    for url in urls:
+                        try:
+                            record = await async_fetch_recipe(
+                                async_get_clientsession(self.hass), url
+                            )
+                        except (InvalidRecipeUrl, RecipeError):
+                            self._batch_errors.append(url)
+                            continue
+                        created, updated = await coordinator.async_import_recipe(record)
+                        self._batch_created += int(created)
+                        self._batch_updated += int(updated)
+                    return await self.async_step_batch_done()
+
+        return self.async_show_form(
+            step_id="add_recipes",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("links"): selector.TextSelector(
+                        selector.TextSelectorConfig(multiline=True)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_batch_done(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the batch result and offer another batch or finish."""
+        return self.async_show_menu(
+            step_id="batch_done",
+            menu_options=["add_recipes", "finish"],
+            description_placeholders={
+                "created": str(self._batch_created),
+                "updated": str(self._batch_updated),
+                "errors": str(len(self._batch_errors or [])),
+                "error_list": "\n".join(self._batch_errors or []) or "\u2013",
+            },
+        )
+
+    async def async_step_remove_recipe(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a recipe to remove."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if not isinstance(coordinator, CookitRecipesCoordinator):
+            return self.async_abort(reason="not_loaded")
+        names = sorted(record.name for record in coordinator.store.recipes.values())
+        if not names:
+            return self.async_abort(reason="no_recipes")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = str(user_input.get("name", "")).strip()
+            record = coordinator.store.resolve(name=name)
+            if record is None:
+                errors["base"] = "unknown_recipe"
+            else:
+                self._remove_name = record.name
+                return await self.async_step_remove_recipe_confirm()
+        return self.async_show_form(
+            step_id="remove_recipe",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("name"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=names,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders={"count": str(len(names))},
+        )
+
+    async def async_step_remove_recipe_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for confirmation."""
+        name = self._remove_name or ""
+        if user_input is not None:
+            if not user_input.get("confirm"):
+                return self.async_show_form(
+                    step_id="remove_recipe_confirm",
+                    data_schema=vol.Schema({vol.Required("confirm", default=False): cv.boolean}),
+                    errors={"base": "not_confirmed"},
+                    description_placeholders={"name": name},
+                )
+            coordinator = getattr(self.config_entry, "runtime_data", None)
+            if not isinstance(coordinator, CookitRecipesCoordinator):
+                return self.async_abort(reason="not_loaded")
+            record = coordinator.store.resolve(name=name)
+            if record is None:
+                return self.async_abort(reason="unknown_recipe")
+            await coordinator.async_remove_recipe(record.source_id)
+            return await self.async_step_remove_done()
+        return self.async_show_form(
+            step_id="remove_recipe_confirm",
+            data_schema=vol.Schema({vol.Required("confirm", default=False): cv.boolean}),
+            description_placeholders={"name": name},
+        )
+
+    async def async_step_remove_done(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer another removal or finish."""
+        return self.async_show_menu(
+            step_id="remove_done",
+            menu_options=["remove_recipe", "finish"],
+            description_placeholders={"name": self._remove_name or ""},
         )
 
     async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

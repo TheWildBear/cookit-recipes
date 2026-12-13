@@ -34,16 +34,36 @@
       "init": {
         "menu_options": {
           "settings": "Settings",
-          "add_recipe": "Add recipe link"
+          "add_recipe": "Add recipe link",
+          "add_recipes": "Import several links",
+          "remove_recipe": "Remove recipe"
         }
       },
       "settings": {
-        "title": "Cookit Recipes options",
+        "title": "Cookit Recipes settings",
         "data": {
-          "exclude_water": "Exclude water from shopping lists"
+          "exclude_water": "Exclude water from shopping lists",
+          "exclude_ingredients": "Also ignore",
+          "capture_enabled": "Capture recipe ids automatically",
+          "source_entity": "ContentSourceId sensor",
+          "variant_entity": "ContentVariantId sensor",
+          "appliance": "Appliance key",
+          "notify_enabled": "Enable notifications",
+          "notify_targets": "Notification targets",
+          "notify_on_import": "Notify on successful import",
+          "notify_on_unknown": "Notify on unknown recipe"
         },
         "data_description": {
-          "exclude_water": "Remove entries such as \"800 ml Wasser\" because tap water is usually not bought."
+          "exclude_water": "Removes entries such as 800 ml Wasser from shopping lists.",
+          "exclude_ingredients": "Comma or line separated; substring match, so Salz also matches Meersalz.",
+          "capture_enabled": "Listens to both sensors and maps new recipe ids automatically.",
+          "source_entity": "Sensor that reports the ContentSourceId.",
+          "variant_entity": "Sensor that reports the ContentVariantId.",
+          "appliance": "Key for variant mapping, default cookit.",
+          "notify_enabled": "Sends normal notifications to the selected targets.",
+          "notify_targets": "Available notify services, scanned automatically.",
+          "notify_on_import": "Notify on a successful import through the service.",
+          "notify_on_unknown": "Notify about unknown recipes from automatic capture."
         }
       },
       "add_recipe": {
@@ -63,12 +83,68 @@
           "add_recipe": "Next link",
           "finish": "Finish"
         }
+      },
+      "add_recipes": {
+        "title": "Import several links",
+        "description": "One URL per line. Invalid links are skipped and listed at the end.",
+        "data": {
+          "links": "Share links"
+        },
+        "data_description": {
+          "links": "One URL per line."
+        }
+      },
+      "batch_done": {
+        "title": "Batch import finished",
+        "description": "New: {created} · Updated: {updated} · Errors: {errors}\n{error_list}",
+        "menu_options": {
+          "add_recipes": "Next batch",
+          "finish": "Finish"
+        }
+      },
+      "remove_recipe": {
+        "title": "Remove recipe",
+        "description": "Choose a recipe from the library ({count} entries).",
+        "data": {
+          "name": "Recipe"
+        },
+        "data_description": {
+          "name": "The recipe to remove."
+        }
+      },
+      "remove_recipe_confirm": {
+        "title": "Delete recipe?",
+        "description": "Really remove recipe {name}? Its content ids and variants are removed too.",
+        "data": {
+          "confirm": "Yes, delete"
+        },
+        "data_description": {
+          "confirm": "Confirms the deletion."
+        }
+      },
+      "remove_done": {
+        "title": "Recipe removed",
+        "description": "Recipe {name} was removed. Remove another recipe or finish.",
+        "menu_options": {
+          "remove_recipe": "Remove another recipe",
+          "finish": "Finish"
+        }
       }
     },
     "error": {
       "invalid_url": "That is not a public home-connect.recipes share link.",
       "cannot_connect": "The share page could not be read. Check the link and try again.",
-      "not_loaded": "The recipe library is not loaded yet. Try again later."
+      "not_loaded": "The recipe library is not loaded yet. Try again later.",
+      "capture_entities_required": "Select both sensors to enable automatic capture.",
+      "notify_targets_required": "Select at least one target to enable notifications.",
+      "no_links": "Add at least one share link.",
+      "unknown_recipe": "The recipe is no longer in the library.",
+      "not_confirmed": "Confirm the deletion."
+    },
+    "abort": {
+      "not_loaded": "The recipe library is not loaded.",
+      "no_recipes": "The recipe library is empty.",
+      "unknown_recipe": "The recipe is no longer in the library."
     }
   },
   "entity": {
@@ -178,6 +254,24 @@
           "description": "Export object, list of recipe records, or a legacy recipe book object."
         }
       }
+    },
+    "refresh_recipe": {
+      "name": "Refresh recipe",
+      "description": "Reload one recipe from its stored public share page.",
+      "fields": {
+        "name": {
+          "name": "Recipe name",
+          "description": "Recipe name (case-insensitive)."
+        },
+        "source_id": {
+          "name": "Source id",
+          "description": "Home Connect ContentSourceId."
+        }
+      }
+    },
+    "refresh_all": {
+      "name": "Refresh all recipes",
+      "description": "Reload every recipe that has a stored share page. Recipes without a link are skipped."
     }
   },
   "exceptions": {

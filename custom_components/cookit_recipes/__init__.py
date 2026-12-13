@@ -43,7 +43,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: CookitRecipesConfigEntry) -> bool:
     """Set up a recipe library entry."""
-    coordinator = CookitRecipesCoordinator(hass)
+    coordinator = CookitRecipesCoordinator(hass, entry)
     entry.runtime_data = coordinator
     try:
         await coordinator.async_load()
@@ -72,12 +72,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: CookitRecipesConfigEntry
             entry, data={**entry.data, CONF_INITIAL_IMPORTED: True}
         )
 
+    coordinator.async_start_capture()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CookitRecipesConfigEntry) -> bool:
     """Unload a recipe library entry."""
+    coordinator = getattr(entry, "runtime_data", None)
+    if isinstance(coordinator, CookitRecipesCoordinator):
+        coordinator.async_stop_capture()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 

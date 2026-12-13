@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Settings: extra ingredient filters, default appliance, automatic recipe-id capture,
+  normal notification targets with automatic service scan.
+- Options menu: batch import, remove recipe with confirmation.
+- Maintenance actions: refresh one recipe / refresh all recipes.
+- Week-plan recipes sync script and startup automation.
+- Documentation expanded for non-AI users.
+
 ## 0.1.3
 
 - Options flow is now a menu with **Settings** and **Add recipe link**.

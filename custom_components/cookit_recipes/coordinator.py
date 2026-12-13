@@ -6,12 +6,25 @@ import logging
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import (
+    CONF_APPLIANCE,
+    CONF_CAPTURE_ENABLED,
+    CONF_NOTIFY_ON_UNKNOWN,
+    CONF_SOURCE_ENTITY,
+    CONF_VARIANT_ENTITY,
+    DEFAULT_APPLIANCE,
+    DEFAULT_CAPTURE_ENABLED,
+    DEFAULT_NOTIFY_ON_UNKNOWN,
+    DOMAIN,
+)
 from .models import CookitRecipesSnapshot, Detection, RecipeRecord
+from .notifications import async_notify_unknown
 from .store import RecipeStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -20,9 +33,74 @@ _LOGGER = logging.getLogger(__name__)
 class CookitRecipesCoordinator(DataUpdateCoordinator[CookitRecipesSnapshot]):
     """Own the recipe store and notify entities after changes."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry[Any] | None = None
+    ) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=None)
         self.store = RecipeStore(hass)
+        self.options: dict[str, Any] = dict(entry.options) if entry else {}
+        self._capture_unsub: Any = None
+        self._capture_timer: Any = None
+
+    @callback
+    def async_start_capture(self) -> None:
+        """Start automatic variant capture when configured."""
+        self.async_stop_capture()
+        if not self.options.get(CONF_CAPTURE_ENABLED, DEFAULT_CAPTURE_ENABLED):
+            return
+        source = self.options.get(CONF_SOURCE_ENTITY)
+        variant = self.options.get(CONF_VARIANT_ENTITY)
+        if not isinstance(source, str) or not isinstance(variant, str):
+            return
+        self._capture_unsub = async_track_state_change_event(
+            self.hass, [source], self._handle_capture_event
+        )
+
+    @callback
+    def _handle_capture_event(self, event: Event[EventStateChangedData]) -> None:
+        new_state = event.data.get("new_state")
+        if new_state is None or new_state.state in ("unknown", "unavailable", "", "none"):
+            return
+        if self._capture_timer is not None:
+            self._capture_timer()
+        self._capture_timer = async_call_later(self.hass, 5, self._async_capture)
+
+    async def _async_capture(self, _now: Any) -> None:
+        self._capture_timer = None
+        source = self.options.get(CONF_SOURCE_ENTITY)
+        variant = self.options.get(CONF_VARIANT_ENTITY)
+        if not isinstance(source, str) or not isinstance(variant, str):
+            return
+        source_state = self.hass.states.get(source)
+        variant_state = self.hass.states.get(variant)
+        if (
+            source_state is None
+            or variant_state is None
+            or source_state.state in ("unknown", "unavailable", "", "none")
+            or variant_state.state in ("unknown", "unavailable", "")
+        ):
+            return
+        appliance = str(self.options.get(CONF_APPLIANCE, DEFAULT_APPLIANCE))
+        known, _name = await self.async_set_variant(
+            source_state.state, variant_state.state, appliance
+        )
+        if not known and self.options.get(CONF_NOTIFY_ON_UNKNOWN, DEFAULT_NOTIFY_ON_UNKNOWN):
+            await async_notify_unknown(
+                self.hass,
+                self.options,
+                source_state.state,
+                variant_state.state,
+            )
+
+    @callback
+    def async_stop_capture(self) -> None:
+        """Stop automatic capture and cancel pending timers."""
+        if self._capture_unsub is not None:
+            self._capture_unsub()
+            self._capture_unsub = None
+        if self._capture_timer is not None:
+            self._capture_timer()
+            self._capture_timer = None
 
     async def _async_update_data(self) -> CookitRecipesSnapshot:
         return self.store.snapshot()

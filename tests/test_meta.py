@@ -106,7 +106,7 @@ async def test_manifest() -> None:
     assert manifest["config_flow"] is True
     assert manifest["quality_scale"] == "platinum"
     assert manifest["codeowners"] == ["@TheWildBear"]
-    assert manifest["version"] == "0.1.3"
+    assert manifest["version"] == "0.2.0"
 
 
 async def test_quality_scale_complete() -> None:
@@ -166,6 +166,8 @@ async def test_services_yaml() -> None:
         "remove_recipe",
         "export_data",
         "import_data",
+        "refresh_recipe",
+        "refresh_all",
     }
     assert services["import_recipe"]["fields"]["url"]["required"] is True
 

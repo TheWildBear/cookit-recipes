@@ -56,3 +56,12 @@ import_data:
       required: true
       selector:
         object:
+refresh_recipe:
+  fields:
+    name:
+      selector:
+        text:
+    source_id:
+      selector:
+        text:
+refresh_all: {}
