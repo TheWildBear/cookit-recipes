@@ -106,7 +106,7 @@ async def test_manifest() -> None:
     assert manifest["config_flow"] is True
     assert manifest["quality_scale"] == "platinum"
     assert manifest["codeowners"] == ["@TheWildBear"]
-    assert manifest["version"] == "0.1.2"
+    assert manifest["version"] == "0.1.3"
 
 
 async def test_quality_scale_complete() -> None:

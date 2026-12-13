@@ -32,6 +32,12 @@
   "options": {
     "step": {
       "init": {
+        "menu_options": {
+          "settings": "Settings",
+          "add_recipe": "Add recipe link"
+        }
+      },
+      "settings": {
         "title": "Cookit Recipes options",
         "data": {
           "exclude_water": "Exclude water from shopping lists"
@@ -39,7 +45,30 @@
         "data_description": {
           "exclude_water": "Remove entries such as \"800 ml Wasser\" because tap water is usually not bought."
         }
+      },
+      "add_recipe": {
+        "title": "Add recipe link",
+        "description": "Paste a public home-connect.recipes share link. It is fetched and imported immediately.",
+        "data": {
+          "share_url": "Recipe share link"
+        },
+        "data_description": {
+          "share_url": "Public home-connect.recipes link."
+        }
+      },
+      "add_recipe_done": {
+        "title": "Recipe imported",
+        "description": "Recipe {name} was imported. Add another link or finish.",
+        "menu_options": {
+          "add_recipe": "Next link",
+          "finish": "Finish"
+        }
       }
+    },
+    "error": {
+      "invalid_url": "That is not a public home-connect.recipes share link.",
+      "cannot_connect": "The share page could not be read. Check the link and try again.",
+      "not_loaded": "The recipe library is not loaded yet. Try again later."
     }
   },
   "entity": {

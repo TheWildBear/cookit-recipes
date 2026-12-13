@@ -12,7 +12,13 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from tests.helpers import SHARE_URL, make_share_html
+from tests.helpers import (
+    SECOND_SOURCE_ID,
+    SECOND_URL,
+    SHARE_URL,
+    make_share_html,
+    setup_entry,
+)
 
 
 async def test_user_flow_empty(hass) -> None:
@@ -83,6 +89,10 @@ async def test_options_flow(hass) -> None:
     entry.add_to_hass(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "settings"}
+    )
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_EXCLUDE_WATER: False}
@@ -151,6 +161,9 @@ async def test_options_flow_defaults(hass) -> None:
     )
     entry.add_to_hass(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "settings"}
+    )
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_EXCLUDE_WATER: True}
@@ -174,3 +187,100 @@ async def test_reconfigure_keeps_entry_data(hass) -> None:
     assert result["type"] is FlowResultType.ABORT
     assert entry.data[CONF_INITIAL_URL] == SHARE_URL
     assert entry.options[CONF_EXCLUDE_WATER] is False
+
+
+async def test_options_add_recipe(hass, aioclient_mock) -> None:
+    entry = await setup_entry(hass, entry_id="options-add-recipe")
+    aioclient_mock.get(SHARE_URL, text=make_share_html())
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_recipe"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SHARE_URL: SHARE_URL}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "add_recipe_done"
+    assert result["description_placeholders"]["name"] == "Champignons mit Knoblauchsauce"
+    assert result["menu_options"] == ["add_recipe", "finish"]
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "finish"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(entry.runtime_data.data.recipes) == 1
+    assert entry.options == {CONF_EXCLUDE_WATER: True}
+
+
+async def test_options_add_recipe_next_link(hass, aioclient_mock) -> None:
+    entry = await setup_entry(hass, entry_id="options-add-two")
+    aioclient_mock.get(SHARE_URL, text=make_share_html())
+    aioclient_mock.get(SECOND_URL, text=make_share_html(name="Biryani", source_id=SECOND_SOURCE_ID))
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_recipe"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SHARE_URL: SHARE_URL}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_recipe"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SHARE_URL: SECOND_URL}
+    )
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "finish"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(entry.runtime_data.data.recipes) == 2
+
+
+async def test_options_add_recipe_invalid_url(hass) -> None:
+    entry = await setup_entry(hass, entry_id="options-invalid")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_recipe"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SHARE_URL: "https://example.com/a/b"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_url"}
+
+
+async def test_options_add_recipe_cannot_connect(hass, aioclient_mock) -> None:
+    entry = await setup_entry(hass, entry_id="options-cannot-connect")
+    aioclient_mock.get(SHARE_URL, status=500)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_recipe"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SHARE_URL: SHARE_URL}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_options_add_recipe_not_loaded(hass, aioclient_mock) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={},
+        options={CONF_EXCLUDE_WATER: True},
+        entry_id="options-not-loaded",
+    )
+    entry.add_to_hass(hass)
+    aioclient_mock.get(SHARE_URL, text=make_share_html())
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_recipe"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SHARE_URL: SHARE_URL}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "not_loaded"}

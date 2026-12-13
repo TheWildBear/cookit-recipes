@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Options flow is now a menu with **Settings** and **Add recipe link**.
+- The add-recipe step validates and imports the link, then offers **Next link** or **Finish**.
+- Documentation for adding recipes later via the integration page.
+
 ## 0.1.2 (2026-12-13)
 
 - Add `services.yaml` so Home Assistant can load service field metadata without an error.

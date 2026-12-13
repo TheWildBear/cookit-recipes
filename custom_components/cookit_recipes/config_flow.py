@@ -23,6 +23,7 @@ from .const import (
     DOMAIN,
     NAME,
 )
+from .coordinator import CookitRecipesCoordinator
 
 OPTIONS_SCHEMA = vol.Schema(
     {
@@ -96,15 +97,69 @@ class CookitRecipesConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class CookitRecipesOptionsFlow(OptionsFlow):
-    """Options for shopping list generation."""
+    """Manage settings and import recipe links."""
+
+    _imported_name: str | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Manage the options."""
+        """Show the options menu."""
+        return self.async_show_menu(step_id="init", menu_options=["settings", "add_recipe"])
+
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the shopping-list options."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         return self.async_show_form(
-            step_id="init",
+            step_id="settings",
             data_schema=self.add_suggested_values_to_schema(
                 OPTIONS_SCHEMA, self.config_entry.options
             ),
         )
+
+    async def async_step_add_recipe(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Import one recipe link and offer another one."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            url = str(user_input.get(CONF_SHARE_URL, "")).strip()
+            try:
+                record = await async_fetch_recipe(async_get_clientsession(self.hass), url)
+            except InvalidRecipeUrl:
+                errors["base"] = "invalid_url"
+            except RecipeError:
+                errors["base"] = "cannot_connect"
+            else:
+                coordinator = getattr(self.config_entry, "runtime_data", None)
+                if not isinstance(coordinator, CookitRecipesCoordinator):
+                    errors["base"] = "not_loaded"
+                else:
+                    await coordinator.async_import_recipe(record)
+                    self._imported_name = record.name
+                    return await self.async_step_add_recipe_done()
+
+        return self.async_show_form(
+            step_id="add_recipe",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_SHARE_URL): cv.string,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_add_recipe_done(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer another link or finish."""
+        return self.async_show_menu(
+            step_id="add_recipe_done",
+            menu_options=["add_recipe", "finish"],
+            description_placeholders={"name": self._imported_name or ""},
+        )
+
+    async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Finish without changing options."""
+        return self.async_create_entry(data=dict(self.config_entry.options))

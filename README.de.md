@@ -50,6 +50,10 @@ lassen erzeugt eine leere Bibliothek; Rezepte kommen später über
 
 ## Konfiguration
 
+Neue Rezepte später: **Einstellungen → Geräte & Dienste → Cookit Recipes →
+Konfigurieren → Rezeptlink hinzufügen**. Freigabelink einfügen; die Integration
+lädt und importiert ihn. Danach **Nächster Link** oder **Fertig** wählen.
+
 | Feld | Wann | Beschreibung |
 |---|---|---|
 | Rezept-Freigabelink | Einrichtung | Optionaler `https://home-connect.recipes/<code>/<slug>`-Link, wird einmal importiert. |

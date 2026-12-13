@@ -52,7 +52,10 @@ pages. Leaving it empty creates an empty library; import recipes later with the
 
 ## Configuration
 
-The integration has a single entry.
+The integration has a single entry. To add recipes later, open
+**Settings → Devices & services → Cookit Recipes → Configure → Add recipe link**.
+Paste a public share link; the integration fetches and imports it. After the
+import, choose **Next link** or **Finish**.
 
 | Field | When | Description |
 |---|---|---|

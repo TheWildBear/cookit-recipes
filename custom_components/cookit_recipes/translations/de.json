@@ -32,14 +32,43 @@
   "options": {
     "step": {
       "init": {
-        "title": "Cookit Recipes – Optionen",
+        "menu_options": {
+          "settings": "Einstellungen",
+          "add_recipe": "Rezeptlink hinzufügen"
+        }
+      },
+      "settings": {
+        "title": "Cookit Recipes – Einstellungen",
         "data": {
           "exclude_water": "Wasser aus Einkaufslisten entfernen"
         },
         "data_description": {
           "exclude_water": "Entfernt Einträge wie \"800 ml Wasser\", weil Leitungswasser normalerweise nicht gekauft wird."
         }
+      },
+      "add_recipe": {
+        "title": "Rezeptlink hinzufügen",
+        "description": "Füge einen öffentlichen home-connect.recipes-Freigabelink ein. Die Daten werden sofort abgerufen und importiert.",
+        "data": {
+          "share_url": "Rezept-Freigabelink"
+        },
+        "data_description": {
+          "share_url": "Öffentlicher home-connect.recipes-Link."
+        }
+      },
+      "add_recipe_done": {
+        "title": "Rezept importiert",
+        "description": "Rezept {name} wurde importiert. Füge einen weiteren Link hinzu oder schließe die Konfiguration ab.",
+        "menu_options": {
+          "add_recipe": "Nächster Link",
+          "finish": "Fertig"
+        }
       }
+    },
+    "error": {
+      "invalid_url": "Das ist kein öffentlicher home-connect.recipes-Freigabelink.",
+      "cannot_connect": "Die Freigabeseite konnte nicht gelesen werden. Prüfe den Link und versuche es erneut.",
+      "not_loaded": "Die Rezeptbibliothek ist noch nicht geladen. Versuche es später erneut."
     }
   },
   "entity": {
