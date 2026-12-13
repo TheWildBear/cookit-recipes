@@ -172,7 +172,7 @@ EN-Basis (README + `docs/`), deutsche Übersetzungen der UI-Strings und
 - [x] Tests: 99 % gesamt, jedes Modul > 95 %, ruff + mypy strict grün
 - [x] Doku, Blueprints, Branding, HACS/CI
 - [x] Migrationstest mit Legacy-Daten (35 Rezepte, 2 Varianten)
-- [ ] Release 0.1.0 (GitHub-Repo + HACS)
+- [x] Release 0.1.0 (GitHub-Repo + HACS-kompatibel; Default-Store-PR wegen Label-Rechten geschlossen)
 
 ## Risiken / Grenzen
 
@@ -181,3 +181,16 @@ EN-Basis (README + `docs/`), deutsche Übersetzungen der UI-Strings und
 - Kein vollständiger App-Katalog über öffentliche Seiten.
 - Cookit erlaubt keinen Fernstart; Doku stellt das klar.
 - BSH-Markenrechte: eigene Assets, klarer „inoffiziell"-Hinweis.
+
+## Umsetzungsstand (2026-12-13, Host-Agent)
+
+- Repo: https://github.com/TheWildBear/cookit-recipes (public, MIT)
+- Release: https://github.com/TheWildBear/cookit-recipes/releases/tag/v0.1.0
+- CI grün: ruff, mypy strict, pytest 99 %, hassfest, HACS validation
+- Auf dem HA-Host installiert (`/config/custom_components/cookit_recipes`), Entry
+  `01M9RNJ6KVNSAQR6F9EPPS99NK`, 35 Alt-Rezepte per `import_data` übernommen
+  (inkl. der zwei bekannten VariantIds). Alte `command_line`-Lösung bleibt parallel
+  unverändert aktiv.
+- HACS-Default-Store: PR hacs/default#16345 wurde ohne Label automatisch geschlossen;
+  Label `New default repository` kann nur ein Maintainer setzen. Custom-Repository
+  funktioniert bereits.
