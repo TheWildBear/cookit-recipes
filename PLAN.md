@@ -194,3 +194,24 @@ EN-Basis (README + `docs/`), deutsche Übersetzungen der UI-Strings und
 - HACS-Default-Store: PR hacs/default#16345 wurde ohne Label automatisch geschlossen;
   Label `New default repository` kann nur ein Maintainer setzen. Custom-Repository
   funktioniert bereits.
+
+## Laufzeit-Migration auf cookit_recipes (2026-12-13, Host-Agent)
+
+- `script.wochenplan_einkaufen`, `script.cookit_rezept_offnen`,
+  `script.cookit_rezept_starten` nutzen jetzt `cookit_recipes.get_shopping_list`
+  bzw. `cookit_recipes.get_recipe`; Entity-IDs blieben unverändert.
+- `automation.cookit_rezept_ids_erfassen` ruft `cookit_recipes.set_variant` auf und
+  schreibt keine `input_text`-Helfer mehr.
+- Dashboard `mein-wochenplan`: „Gerät" und „Zuletzt gekocht" zeigen
+  `sensor.cookit_recipes_last_detected_recipe` / `_last_import`; Markdown erklärt
+  die Integration. Keine Referenzen auf `sensor.cookit_rezeptbuch` mehr.
+- Entfernt: `/config/cookit/rezeptbuch.json`, `/config/packages/cookit_rezeptbuch.yaml`,
+  `sensor.cookit_rezeptbuch`, `sensor.cookit_rezept_erkannt`,
+  `input_text.cookit_rezept_ids`, `input_text.cookit_zuletzt`; Recorder-Historie
+  dieser Entitäten gepurged.
+- Behalten: `cookit_patch.yaml`, `cookit_wochenplan.yaml` (Automation ruft das
+  migrierte Skript), `apply_patch.py`.
+- Backup vor der Migration: `/home/hassio/backups/20261213-cookit-migration`
+  (plus lokale Kopie unter `/home/agent/cookit/backups/...`).
+- `services.yaml` ergänzt, damit Home Assistant die Service-Felder ohne Logfehler lädt
+  (Release 0.1.2).
