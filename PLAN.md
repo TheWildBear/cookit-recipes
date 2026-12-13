@@ -169,7 +169,7 @@ EN-Basis (README + `docs/`), deutsche Übersetzungen der UI-Strings und
 - [x] Repo-Skeleton + Testumgebung
 - [x] Parser/Store/Services
 - [x] Config Flow, Entities, Diagnostics, Repairs
-- [x] Tests: 99 % gesamt, jedes Modul > 95 %, ruff + mypy strict grün
+- [x] Tests: 130 Tests, 100 % Coverage, jedes Modul 100 %, ruff + mypy strict grün
 - [x] Doku, Blueprints, Branding, HACS/CI
 - [x] Migrationstest mit Legacy-Daten (35 Rezepte, 2 Varianten)
 - [x] Release 0.1.0 (GitHub-Repo + HACS-kompatibel; Default-Store-PR wegen Label-Rechten geschlossen)
@@ -182,10 +182,10 @@ EN-Basis (README + `docs/`), deutsche Übersetzungen der UI-Strings und
 - Cookit erlaubt keinen Fernstart; Doku stellt das klar.
 - BSH-Markenrechte: eigene Assets, klarer „inoffiziell"-Hinweis.
 
-## Umsetzungsstand (2026-12-13, Host-Agent)
+## Umsetzungsstand (2026-12-13, Host-Agent; 0.1.1)
 
 - Repo: https://github.com/TheWildBear/cookit-recipes (public, MIT)
-- Release: https://github.com/TheWildBear/cookit-recipes/releases/tag/v0.1.0
+- Release: https://github.com/TheWildBear/cookit-recipes/releases/tag/v0.1.1
 - CI grün: ruff, mypy strict, pytest 99 %, hassfest, HACS validation
 - Auf dem HA-Host installiert (`/config/custom_components/cookit_recipes`), Entry
   `01M9RNJ6KVNSAQR6F9EPPS99NK`, 35 Alt-Rezepte per `import_data` übernommen
