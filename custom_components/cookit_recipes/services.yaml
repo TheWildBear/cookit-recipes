@@ -1,0 +1,58 @@
+import_recipe:
+  fields:
+    url:
+      required: true
+      example: "https://home-connect.recipes/ua1438f4/champignons-mit-knoblauchsauce"
+      selector:
+        text:
+get_recipe:
+  fields:
+    name:
+      selector:
+        text:
+    source_id:
+      selector:
+        text:
+list_recipes:
+  fields:
+    query:
+      selector:
+        text:
+set_variant:
+  fields:
+    source_id:
+      required: true
+      selector:
+        text:
+    variant_id:
+      required: true
+      selector:
+        text:
+    appliance:
+      selector:
+        text:
+get_shopping_list:
+  fields:
+    recipes:
+      required: true
+      selector:
+        text:
+          multiple: true
+    exclude_water:
+      selector:
+        boolean:
+remove_recipe:
+  fields:
+    name:
+      selector:
+        text:
+    source_id:
+      selector:
+        text:
+export_data: {}
+import_data:
+  fields:
+    data:
+      required: true
+      selector:
+        object:

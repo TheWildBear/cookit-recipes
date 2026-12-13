@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (2026-12-13)
+
+- Add `services.yaml` so Home Assistant can load service field metadata without an error.
+
 ## 0.1.1 (2026-12-13)
 
 - Test suite expanded to 130 tests; every module at 100 % coverage.

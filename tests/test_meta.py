@@ -106,7 +106,7 @@ async def test_manifest() -> None:
     assert manifest["config_flow"] is True
     assert manifest["quality_scale"] == "platinum"
     assert manifest["codeowners"] == ["@TheWildBear"]
-    assert manifest["version"] == "0.1.1"
+    assert manifest["version"] == "0.1.2"
 
 
 async def test_quality_scale_complete() -> None:
@@ -153,6 +153,21 @@ async def test_hacs_manifest() -> None:
     assert hacs["name"] == "Cookit Recipes"
     assert hacs["render_readme"] is True
     assert "homeassistant" in hacs
+
+
+async def test_services_yaml() -> None:
+    services = yaml.safe_load((COMPONENT / "services.yaml").read_text(encoding="utf-8"))
+    assert set(services) == {
+        "import_recipe",
+        "get_recipe",
+        "list_recipes",
+        "set_variant",
+        "get_shopping_list",
+        "remove_recipe",
+        "export_data",
+        "import_data",
+    }
+    assert services["import_recipe"]["fields"]["url"]["required"] is True
 
 
 async def test_blueprints_exist() -> None:
