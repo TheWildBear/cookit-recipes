@@ -216,3 +216,20 @@ EN-Basis (README + `docs/`), deutsche Übersetzungen der UI-Strings und
   (plus lokale Kopie unter `/home/agent/cookit/backups/...`).
 - `services.yaml` ergänzt, damit Home Assistant die Service-Felder ohne Logfehler lädt
   (Release 0.1.2).
+
+## 0.3.0 – Rezeptverwaltung, Historie, Backup (2026-12-14)
+
+- Rezept-Browser: Suche, Details, App-Link, Refresh, Metadaten, Entfernen.
+- Favoriten, freie Tags, feste Kategorien; gefilterte `list_recipes`.
+- Kochhistorie (`last_cooked_at`, `cook_count`) + `sensor.cookit_recipes_recently_cooked`.
+- `validate_links`, `repair_links`, `find_duplicates`, `add_to_todo`,
+  `sync_weekplan`, Backup/Restore.
+- Backup: `/config/cookit/backups`, letzte 20, admin-geschützter Download,
+  Restore mit Merge/Replace und Sicherheitsbackup.
+- Settings: Capture-Verzögerung, 24h-Cooldown, Garniturenfilter, Todo-Ziel,
+  Reminder-Batchgröße, Wochenplan-Auswahlen.
+- Marketplace-Badge/My-Link, monatlicher Reminder-Blueprint, Doku EN/DE.
+- Live getestet: Metadaten/Favoritenfilter, Backup-Erstellung, Wochenplan-Sync,
+  Dashboard-Buttons, `notify_missing_variants`.
+- Release: https://github.com/TheWildBear/cookit-recipes/releases/tag/v0.3.0
+- Katalog-PR #16353 auf v0.3.0/neue Action-Runs aktualisiert.
