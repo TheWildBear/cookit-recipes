@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 from typing import Any, cast
 
 import voluptuous as vol
@@ -20,21 +22,32 @@ from homeassistant.helpers.issue_registry import async_delete_issue
 from homeassistant.util import dt as dt_util
 
 from .api import InvalidRecipeUrl, RecipeError, async_fetch_recipe
+from .backup import async_create_backup, async_restore_backup
 from .const import (
+    CATEGORIES,
     CONF_APPLIANCE,
+    CONF_EXCLUDE_GARNISHES,
     CONF_EXCLUDE_INGREDIENTS,
     CONF_EXCLUDE_WATER,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_TARGETS,
+    CONF_REMINDER_BATCH,
+    CONF_TODO_ENTITY,
+    CONF_WEEKPLAN_SELECTS,
     DEFAULT_APPLIANCE,
+    DEFAULT_EXCLUDE_GARNISHES,
     DEFAULT_EXCLUDE_INGREDIENTS,
     DEFAULT_EXCLUDE_WATER,
+    DEFAULT_REMINDER_BATCH,
     DOMAIN,
     EVENT_RECIPE_DETECTED,
     EVENT_RECIPE_IMPORTED,
+    GARNISH_PATTERN,
     ISSUE_INITIAL_IMPORT,
-    MISSING_VARIANT_LIMIT,
+    SERVICE_ADD_TO_TODO,
+    SERVICE_CREATE_BACKUP,
     SERVICE_EXPORT_DATA,
+    SERVICE_FIND_DUPLICATES,
     SERVICE_GET_RECIPE,
     SERVICE_GET_SHOPPING_LIST,
     SERVICE_IMPORT_DATA,
@@ -44,7 +57,12 @@ from .const import (
     SERVICE_REFRESH_ALL,
     SERVICE_REFRESH_RECIPE,
     SERVICE_REMOVE_RECIPE,
+    SERVICE_REPAIR_LINKS,
+    SERVICE_RESTORE_BACKUP,
+    SERVICE_SET_RECIPE_META,
     SERVICE_SET_VARIANT,
+    SERVICE_SYNC_WEEKPLAN,
+    SERVICE_VALIDATE_LINKS,
     WATER_PATTERN,
 )
 from .coordinator import CookitRecipesCoordinator
@@ -67,6 +85,10 @@ SCHEMA_GET_RECIPE = vol.Schema(
 SCHEMA_LIST_RECIPES = vol.Schema(
     {
         vol.Optional("query", default=""): cv.string,
+        vol.Optional("favorite"): cv.boolean,
+        vol.Optional("tag"): cv.string,
+        vol.Optional("category"): cv.string,
+        vol.Optional("has_variant"): cv.boolean,
     }
 )
 SCHEMA_SET_VARIANT = vol.Schema(
@@ -86,6 +108,33 @@ SCHEMA_REMOVE_RECIPE = vol.Schema(
     {
         vol.Optional("name"): cv.string,
         vol.Optional("source_id"): cv.string,
+    }
+)
+SCHEMA_SET_RECIPE_META = vol.Schema(
+    {
+        vol.Optional("name"): cv.string,
+        vol.Optional("source_id"): cv.string,
+        vol.Optional("favorite"): cv.boolean,
+        vol.Optional("category"): cv.string,
+        vol.Optional("tags"): vol.All(cv.ensure_list, [cv.string]),
+    }
+)
+SCHEMA_ADD_TO_TODO = vol.Schema(
+    {
+        vol.Required("recipes"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("todo_entity"): cv.string,
+        vol.Optional("exclude_water"): cv.boolean,
+    }
+)
+SCHEMA_SYNC_WEEKPLAN = vol.Schema(
+    {
+        vol.Optional("selects"): vol.All(cv.ensure_list, [cv.string]),
+    }
+)
+SCHEMA_RESTORE_BACKUP = vol.Schema(
+    {
+        vol.Required("file"): cv.string,
+        vol.Optional("replace", default=False): cv.boolean,
     }
 )
 SCHEMA_IMPORT_DATA = vol.Schema(
@@ -145,6 +194,7 @@ async def _async_import_recipe(call: ServiceCall) -> ServiceResponse:
 
     created, updated = await coordinator.async_import_recipe(record)
     await async_notify_import(hass, entry.options, record, created=created)
+    await _async_maybe_sync_weekplan(hass, entry, coordinator)
     async_delete_issue(hass, DOMAIN, f"{ISSUE_INITIAL_IMPORT}_{entry.entry_id}")
     hass.bus.async_fire(
         EVENT_RECIPE_IMPORTED,
@@ -183,24 +233,168 @@ async def _async_get_recipe(call: ServiceCall) -> ServiceResponse:
 async def _async_list_recipes(call: ServiceCall) -> ServiceResponse:
     _entry, coordinator = get_entry_and_coordinator(call.hass)
     query = cast(str, call.data.get("query", "")).strip().casefold()
+    favorite = cast(bool | None, call.data.get("favorite"))
+    tag = cast(str | None, call.data.get("tag"))
+    category = cast(str | None, call.data.get("category"))
+    has_variant = cast(bool | None, call.data.get("has_variant"))
     records = sorted(coordinator.store.recipes.values(), key=lambda item: item.name.casefold())
-    if query:
-        records = [
-            record
-            for record in records
-            if query in record.name.casefold() or query in record.source_id.casefold()
-        ]
-    return {
-        "count": len(records),
-        "recipes": [
+    result = []
+    for record in records:
+        if (
+            query
+            and query not in record.name.casefold()
+            and query not in record.source_id.casefold()
+        ):
+            continue
+        if favorite is not None and record.favorite != favorite:
+            continue
+        if tag and tag.casefold() not in {value.casefold() for value in record.tags}:
+            continue
+        if category and record.category != category:
+            continue
+        if has_variant is not None and bool(record.variants) != has_variant:
+            continue
+        result.append(
             {
                 "source_id": record.source_id,
                 "name": record.name,
                 "variants": dict(record.variants),
+                "favorite": record.favorite,
+                "tags": list(record.tags),
+                "category": record.category,
+                "last_cooked_at": record.last_cooked_at,
+                "cook_count": record.cook_count,
             }
-            for record in records
-        ],
+        )
+    return cast(ServiceResponse, {"count": len(result), "recipes": result})
+
+
+async def _async_set_recipe_meta(call: ServiceCall) -> ServiceResponse:
+    _entry, coordinator = get_entry_and_coordinator(call.hass)
+    name = cast(str | None, call.data.get("name"))
+    source_id = cast(str | None, call.data.get("source_id"))
+    if bool(name) == bool(source_id):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="exactly_one_selector",
+        )
+    record = coordinator.store.resolve(name=name, source_id=source_id)
+    if record is None:
+        raise _not_found(name, source_id)
+    category = cast(str | None, call.data.get("category"))
+    if category is not None and category and category not in CATEGORIES:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_category",
+        )
+    tags = cast(list[str] | None, call.data.get("tags"))
+    updated = coordinator.store.set_metadata(
+        record.source_id,
+        favorite=cast(bool | None, call.data.get("favorite")),
+        category=category,
+        tags=tags,
+    )
+    if updated is None:
+        raise _not_found(name, source_id)
+    await coordinator.async_save()
+    return updated.to_dict()
+
+
+async def _async_find_duplicates(call: ServiceCall) -> ServiceResponse:
+    _entry, coordinator = get_entry_and_coordinator(call.hass)
+    groups: dict[str, list[dict[str, str]]] = {}
+    for record in coordinator.store.recipes.values():
+        key = re.sub(r"[^a-z0-9]+", "", record.name.casefold())
+        groups.setdefault(key, []).append(
+            {"name": record.name, "source_id": record.source_id}
+        )
+    duplicates = [
+        {"key": key, "recipes": entries}
+        for key, entries in groups.items()
+        if len(entries) > 1
+    ]
+    return cast(ServiceResponse, {"count": len(duplicates), "groups": duplicates})
+
+
+async def _async_validate_links_impl(
+    hass: HomeAssistant, coordinator: CookitRecipesCoordinator, repair: bool
+) -> dict[str, Any]:
+    ok = 0
+    without_url = 0
+    errors: list[str] = []
+    repaired = 0
+    for record in list(coordinator.store.recipes.values()):
+        if not record.share_url:
+            without_url += 1
+            continue
+        try:
+            fresh = await async_fetch_recipe(
+                async_get_clientsession(hass), record.share_url
+            )
+        except RecipeError:
+            errors.append(record.name)
+            continue
+        if repair:
+            await coordinator.async_import_recipe(fresh)
+            repaired += 1
+        else:
+            ok += 1
+    return {
+        "ok": ok,
+        "broken": len(errors),
+        "without_url": without_url,
+        "errors": errors,
+        "repaired": repaired,
     }
+
+
+async def _async_validate_links(call: ServiceCall) -> ServiceResponse:
+    _entry, coordinator = get_entry_and_coordinator(call.hass)
+    return await _async_validate_links_impl(call.hass, coordinator, False)
+
+
+async def _async_repair_links(call: ServiceCall) -> ServiceResponse:
+    _entry, coordinator = get_entry_and_coordinator(call.hass)
+    return await _async_validate_links_impl(call.hass, coordinator, True)
+
+
+async def _async_create_backup(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    _entry, coordinator = get_entry_and_coordinator(hass)
+    result = await async_create_backup(hass, coordinator)
+    await hass.services.async_call(
+        "persistent_notification",
+        "create",
+        {
+            "notification_id": "cookit_backup",
+            "title": "Cookit-Rezepte-Backup erstellt",
+            "message": (
+                f"Datei: `{result['path']}`\n\n"
+                f"[Backup herunterladen]({result['url']})"
+            ),
+        },
+        blocking=False,
+    )
+    return result
+
+
+async def _async_restore_backup(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    entry, coordinator = get_entry_and_coordinator(hass)
+    try:
+        result = await async_restore_backup(
+            hass,
+            coordinator,
+            cast(str, call.data["file"]),
+            replace=cast(bool, call.data.get("replace", False)),
+        )
+    except (OSError, TypeError, ValueError, json.JSONDecodeError) as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_backup",
+        ) from err
+    await _async_maybe_sync_weekplan(hass, entry, coordinator)
+    return result
 
 
 async def _async_set_variant(call: ServiceCall) -> ServiceResponse:
@@ -233,25 +427,27 @@ async def _async_set_variant(call: ServiceCall) -> ServiceResponse:
     }
 
 
-async def _async_get_shopping_list(call: ServiceCall) -> ServiceResponse:
-    entry, coordinator = get_entry_and_coordinator(call.hass)
-    requested = cast(list[str], call.data["recipes"])
-    exclude_water = cast(bool | None, call.data.get(CONF_EXCLUDE_WATER))
-    if exclude_water is None:
-        exclude_water = bool(entry.options.get(CONF_EXCLUDE_WATER, DEFAULT_EXCLUDE_WATER))
+def _shopping_result(
+    entry: Any, coordinator: CookitRecipesCoordinator, requested: list[str], exclude_water: bool
+) -> dict[str, Any]:
     terms_raw = entry.options.get(CONF_EXCLUDE_INGREDIENTS, DEFAULT_EXCLUDE_INGREDIENTS)
-    terms = [
-        str(term).strip().casefold()
-        for term in terms_raw
-        if isinstance(term, str) and str(term).strip()
-    ] if isinstance(terms_raw, (list, tuple)) else []
-
+    terms = (
+        [
+            str(term).strip().casefold()
+            for term in terms_raw
+            if isinstance(term, str) and str(term).strip()
+        ]
+        if isinstance(terms_raw, (list, tuple))
+        else []
+    )
+    exclude_garnishes = bool(
+        entry.options.get(CONF_EXCLUDE_GARNISHES, DEFAULT_EXCLUDE_GARNISHES)
+    )
     ingredients: list[str] = []
     seen: set[str] = set()
     excluded: list[str] = []
     missing: list[str] = []
     resolved: list[str] = []
-
     for name in requested:
         record = coordinator.store.resolve(name=name)
         if record is None:
@@ -267,21 +463,117 @@ async def _async_get_shopping_list(call: ServiceCall) -> ServiceResponse:
             if any(term in ingredient.casefold() for term in terms):
                 excluded.append(ingredient)
                 continue
+            if exclude_garnishes and GARNISH_PATTERN.search(ingredient):
+                excluded.append(ingredient)
+                continue
             key = ingredient.casefold()
             if key in seen:
                 continue
             seen.add(key)
             ingredients.append(ingredient)
+    return {
+        "recipes": resolved,
+        "missing": missing,
+        "ingredients": ingredients,
+        "excluded": excluded,
+    }
 
-    return cast(
-        ServiceResponse,
-        {
-            "recipes": resolved,
-            "missing": missing,
-            "ingredients": ingredients,
-            "excluded": excluded,
-        },
+
+async def _async_get_shopping_list(call: ServiceCall) -> ServiceResponse:
+    entry, coordinator = get_entry_and_coordinator(call.hass)
+    requested = cast(list[str], call.data["recipes"])
+    exclude_water = cast(bool | None, call.data.get(CONF_EXCLUDE_WATER))
+    if exclude_water is None:
+        exclude_water = bool(entry.options.get(CONF_EXCLUDE_WATER, DEFAULT_EXCLUDE_WATER))
+    return cast(ServiceResponse, _shopping_result(entry, coordinator, requested, exclude_water))
+
+
+async def _async_add_to_todo(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    entry, coordinator = get_entry_and_coordinator(hass)
+    requested = cast(list[str], call.data["recipes"])
+    target = cast(str | None, call.data.get(CONF_TODO_ENTITY))
+    target = target or str(entry.options.get(CONF_TODO_ENTITY) or "")
+    if not target:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="no_todo_entity",
+        )
+    exclude_water = cast(bool | None, call.data.get(CONF_EXCLUDE_WATER))
+    if exclude_water is None:
+        exclude_water = bool(entry.options.get(CONF_EXCLUDE_WATER, DEFAULT_EXCLUDE_WATER))
+    shopping = _shopping_result(entry, coordinator, requested, exclude_water)
+    response = await hass.services.async_call(
+        "todo",
+        "get_items",
+        {"entity_id": target},
+        blocking=True,
+        return_response=True,
     )
+    response_data = cast(dict[str, Any], response or {})
+    target_data = cast(dict[str, Any], response_data.get(target) or {})
+    existing = {
+        item.get("summary")
+        for item in cast(list[dict[str, Any]], target_data.get("items") or [])
+    }
+    added = 0
+    for ingredient in shopping["ingredients"]:
+        if ingredient in existing:
+            continue
+        await hass.services.async_call(
+            "todo",
+            "add_item",
+            {"entity_id": target, "item": ingredient},
+            blocking=True,
+        )
+        existing.add(ingredient)
+        added += 1
+    return {
+        "added": added,
+        "missing": shopping["missing"],
+        "ingredients": shopping["ingredients"],
+    }
+
+
+async def async_sync_weekplan(
+    hass: HomeAssistant,
+    coordinator: CookitRecipesCoordinator,
+    selects: list[str],
+) -> dict[str, Any]:
+    """Set the week-plan selects to the current recipe names."""
+    names = sorted(record.name for record in coordinator.store.recipes.values())
+    options = ["\u2013", *names]
+    updated = 0
+    errors: list[str] = []
+    for entity_id in selects:
+        state = hass.states.get(entity_id)
+        if state is None:
+            errors.append(entity_id)
+            continue
+        await hass.services.async_call(
+            "input_select",
+            "set_options",
+            {"entity_id": entity_id, "options": options},
+            blocking=True,
+        )
+        updated += 1
+    return {"updated": updated, "errors": errors}
+
+
+async def _async_sync_weekplan(call: ServiceCall) -> ServiceResponse:
+    entry, coordinator = get_entry_and_coordinator(call.hass)
+    selects = cast(list[str] | None, call.data.get("selects"))
+    if not selects:
+        selects = list(entry.options.get(CONF_WEEKPLAN_SELECTS) or [])
+    return await async_sync_weekplan(call.hass, coordinator, selects)
+
+
+async def _async_maybe_sync_weekplan(
+    hass: HomeAssistant, entry: Any, coordinator: CookitRecipesCoordinator
+) -> None:
+    selects = list(entry.options.get(CONF_WEEKPLAN_SELECTS) or [])
+    if selects:
+        await async_sync_weekplan(hass, coordinator, selects)
 
 
 async def async_notify_missing_variants_batch(
@@ -304,10 +596,15 @@ async def async_notify_missing_variants_batch(
             "persistent": False,
         }
 
+    try:
+        batch_size = int(options.get(CONF_REMINDER_BATCH, DEFAULT_REMINDER_BATCH))
+    except (TypeError, ValueError):
+        batch_size = DEFAULT_REMINDER_BATCH
+    batch_size = max(1, min(20, batch_size))
     unreminded = [record for record in missing if not record.variant_reminder_at]
-    batch = unreminded[:MISSING_VARIANT_LIMIT]
+    batch = unreminded[:batch_size]
     if not batch:
-        batch = missing[:MISSING_VARIANT_LIMIT]
+        batch = missing[:batch_size]
 
     if options.get(CONF_NOTIFY_ENABLED, False) and options.get(CONF_NOTIFY_TARGETS):
         sent = 0
@@ -424,6 +721,7 @@ async def _async_remove_recipe(call: ServiceCall) -> ServiceResponse:
     if record is None:
         raise _not_found(name, source_id)
     await coordinator.async_remove_recipe(record.source_id)
+    await _async_maybe_sync_weekplan(call.hass, _entry, coordinator)
     return {"removed": record.name, "source_id": record.source_id}
 
 
@@ -503,6 +801,58 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _async_get_shopping_list,
         schema=SCHEMA_GET_SHOPPING_LIST,
         supports_response=SupportsResponse.ONLY,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_SET_RECIPE_META,
+        _async_set_recipe_meta,
+        schema=SCHEMA_SET_RECIPE_META,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_FIND_DUPLICATES,
+        _async_find_duplicates,
+        supports_response=SupportsResponse.ONLY,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_VALIDATE_LINKS,
+        _async_validate_links,
+        supports_response=SupportsResponse.ONLY,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_REPAIR_LINKS,
+        _async_repair_links,
+        supports_response=SupportsResponse.ONLY,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_ADD_TO_TODO,
+        _async_add_to_todo,
+        schema=SCHEMA_ADD_TO_TODO,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_SYNC_WEEKPLAN,
+        _async_sync_weekplan,
+        schema=SCHEMA_SYNC_WEEKPLAN,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_CREATE_BACKUP,
+        _async_create_backup,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_RESTORE_BACKUP,
+        _async_restore_backup,
+        schema=SCHEMA_RESTORE_BACKUP,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     services.async_register(
         DOMAIN,

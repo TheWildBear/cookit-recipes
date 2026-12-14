@@ -106,7 +106,7 @@ async def test_manifest() -> None:
     assert manifest["config_flow"] is True
     assert manifest["quality_scale"] == "platinum"
     assert manifest["codeowners"] == ["@TheWildBear"]
-    assert manifest["version"] == "0.2.1"
+    assert manifest["version"] == "0.3.0"
 
 
 async def test_quality_scale_complete() -> None:
@@ -169,6 +169,14 @@ async def test_services_yaml() -> None:
         "refresh_recipe",
         "refresh_all",
         "notify_missing_variants",
+        "set_recipe_meta",
+        "find_duplicates",
+        "validate_links",
+        "repair_links",
+        "add_to_todo",
+        "sync_weekplan",
+        "create_backup",
+        "restore_backup",
     }
     assert services["import_recipe"]["fields"]["url"]["required"] is True
 
@@ -177,3 +185,4 @@ async def test_blueprints_exist() -> None:
     folder = ROOT / "blueprints" / "automation" / "cookit_recipes"
     assert (folder / "detect_recipe.yaml").is_file()
     assert (folder / "weekplan_shopping_list.yaml").is_file()
+    assert (folder / "monthly_missing_variants.yaml").is_file()

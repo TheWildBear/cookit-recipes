@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -17,9 +18,13 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import InvalidRecipeUrl, RecipeError, async_fetch_recipe
+from .backup import async_create_backup, async_list_backups, async_restore_backup
 from .const import (
+    CATEGORIES,
     CONF_APPLIANCE,
+    CONF_CAPTURE_DELAY,
     CONF_CAPTURE_ENABLED,
+    CONF_EXCLUDE_GARNISHES,
     CONF_EXCLUDE_INGREDIENTS,
     CONF_EXCLUDE_WATER,
     CONF_INITIAL_URL,
@@ -27,20 +32,29 @@ from .const import (
     CONF_NOTIFY_ON_IMPORT,
     CONF_NOTIFY_ON_UNKNOWN,
     CONF_NOTIFY_TARGETS,
+    CONF_REMINDER_BATCH,
     CONF_SHARE_URL,
     CONF_SOURCE_ENTITY,
+    CONF_TODO_ENTITY,
     CONF_VARIANT_ENTITY,
+    CONF_WEEKPLAN_SELECTS,
     DEFAULT_APPLIANCE,
+    DEFAULT_CAPTURE_DELAY,
     DEFAULT_CAPTURE_ENABLED,
+    DEFAULT_EXCLUDE_GARNISHES,
     DEFAULT_EXCLUDE_WATER,
     DEFAULT_NOTIFY_ENABLED,
     DEFAULT_NOTIFY_ON_IMPORT,
     DEFAULT_NOTIFY_ON_UNKNOWN,
+    DEFAULT_REMINDER_BATCH,
+    DEFAULT_WEEKPLAN_SELECTS,
     DOMAIN,
     NAME,
+    REMINDER_BATCH_OPTIONS,
 )
 from .coordinator import CookitRecipesCoordinator
-from .services import async_notify_missing_variants_batch
+from .models import RecipeRecord
+from .services import async_notify_missing_variants_batch, async_sync_weekplan
 
 OPTIONS_SCHEMA = vol.Schema(
     {
@@ -127,7 +141,15 @@ class CookitRecipesOptionsFlow(OptionsFlow):
     _batch_updated: int = 0
     _batch_errors: list[str] | None = None
     _remove_name: str | None = None
-    _missing_result: dict[str, Any] | None = None
+    _manage_name: str | None = None
+    _manage_query: str = ""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._missing_result: dict[str, Any] | None = None
+        self._manage_matches: list[str] = []
+        self._backup_result: dict[str, Any] | None = None
+        self._restore_result: dict[str, Any] | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the options menu."""
@@ -139,6 +161,8 @@ class CookitRecipesOptionsFlow(OptionsFlow):
                 "add_recipes",
                 "remove_recipe",
                 "missing_variants",
+                "manage_recipes",
+                "backup",
             ],
         )
 
@@ -172,6 +196,21 @@ class CookitRecipesOptionsFlow(OptionsFlow):
             options[CONF_APPLIANCE] = (
                 str(user_input.get(CONF_APPLIANCE, "")).strip() or DEFAULT_APPLIANCE
             )
+            delay = int(user_input.get(CONF_CAPTURE_DELAY, DEFAULT_CAPTURE_DELAY))
+            options[CONF_CAPTURE_DELAY] = max(3, min(60, delay))
+            options[CONF_EXCLUDE_GARNISHES] = bool(
+                user_input.get(CONF_EXCLUDE_GARNISHES, DEFAULT_EXCLUDE_GARNISHES)
+            )
+            todo = user_input.get(CONF_TODO_ENTITY)
+            options[CONF_TODO_ENTITY] = str(todo) if todo else ""
+            batch = int(user_input.get(CONF_REMINDER_BATCH, DEFAULT_REMINDER_BATCH))
+            options[CONF_REMINDER_BATCH] = (
+                batch if batch in REMINDER_BATCH_OPTIONS else DEFAULT_REMINDER_BATCH
+            )
+            selects = user_input.get(CONF_WEEKPLAN_SELECTS) or []
+            options[CONF_WEEKPLAN_SELECTS] = [
+                str(select) for select in selects if isinstance(select, str)
+            ] or list(DEFAULT_WEEKPLAN_SELECTS)
             if options[CONF_CAPTURE_ENABLED] and not (
                 options.get(CONF_SOURCE_ENTITY) and options.get(CONF_VARIANT_ENTITY)
             ):
@@ -228,6 +267,35 @@ class CookitRecipesOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_NOTIFY_ON_UNKNOWN, default=DEFAULT_NOTIFY_ON_UNKNOWN
                 ): cv.boolean,
+                vol.Optional(
+                    CONF_CAPTURE_DELAY, default=DEFAULT_CAPTURE_DELAY
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=3,
+                        max=60,
+                        step=1,
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Optional(
+                    CONF_EXCLUDE_GARNISHES, default=DEFAULT_EXCLUDE_GARNISHES
+                ): cv.boolean,
+                vol.Optional(CONF_TODO_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="todo")
+                ),
+                vol.Optional(
+                    CONF_REMINDER_BATCH, default=str(DEFAULT_REMINDER_BATCH)
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[str(value) for value in REMINDER_BATCH_OPTIONS],
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Optional(CONF_WEEKPLAN_SELECTS): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain="input_select", multiple=True, reorder=False
+                    )
+                ),
             }
         )
 
@@ -246,6 +314,19 @@ class CookitRecipesOptionsFlow(OptionsFlow):
             CONF_NOTIFY_ON_IMPORT: options.get(CONF_NOTIFY_ON_IMPORT, DEFAULT_NOTIFY_ON_IMPORT),
             CONF_NOTIFY_ON_UNKNOWN: options.get(
                 CONF_NOTIFY_ON_UNKNOWN, DEFAULT_NOTIFY_ON_UNKNOWN
+            ),
+            CONF_CAPTURE_DELAY: options.get(
+                CONF_CAPTURE_DELAY, DEFAULT_CAPTURE_DELAY
+            ),
+            CONF_EXCLUDE_GARNISHES: options.get(
+                CONF_EXCLUDE_GARNISHES, DEFAULT_EXCLUDE_GARNISHES
+            ),
+            CONF_TODO_ENTITY: options.get(CONF_TODO_ENTITY) or None,
+            CONF_REMINDER_BATCH: str(
+                options.get(CONF_REMINDER_BATCH, DEFAULT_REMINDER_BATCH)
+            ),
+            CONF_WEEKPLAN_SELECTS: options.get(
+                CONF_WEEKPLAN_SELECTS, list(DEFAULT_WEEKPLAN_SELECTS)
             ),
         }
 
@@ -490,6 +571,298 @@ class CookitRecipesOptionsFlow(OptionsFlow):
                 "sent": str(result.get("sent", 0)),
                 "missing": str(result.get("missing_total", 0)),
                 "mode": "persistent" if result.get("persistent") else "push",
+            },
+        )
+
+    async def async_step_manage_recipes(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Search and select a recipe to manage."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if not isinstance(coordinator, CookitRecipesCoordinator):
+            return self.async_abort(reason="not_loaded")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            self._manage_query = str(user_input.get("query", "")).strip()
+            query = self._manage_query.casefold()
+            names = sorted(
+                (
+                    record.name
+                    for record in coordinator.store.recipes.values()
+                    if not query
+                    or query in record.name.casefold()
+                    or query in record.source_id.casefold()
+                ),
+                key=str.casefold,
+            )
+            if not names:
+                errors["base"] = "no_matches"
+            else:
+                self._manage_matches = names[:20]
+                return self.async_show_form(
+                    step_id="manage_results",
+                    data_schema=vol.Schema(
+                        {
+                            vol.Required("name"): selector.SelectSelector(
+                                selector.SelectSelectorConfig(
+                                    options=self._manage_matches,
+                                    mode=selector.SelectSelectorMode.DROPDOWN,
+                                )
+                            )
+                        }
+                    ),
+                )
+        return self.async_show_form(
+            step_id="manage_recipes",
+            data_schema=vol.Schema(
+                {vol.Optional("query", default=self._manage_query): cv.string}
+            ),
+            errors=errors,
+        )
+
+    async def async_step_manage_results(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Open the selected recipe."""
+        if user_input is not None:
+            self._manage_name = str(user_input.get("name", "")).strip()
+            return await self.async_step_manage_detail()
+        return self.async_show_form(
+            step_id="manage_results",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("name"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=self._manage_matches,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    )
+                }
+            ),
+        )
+
+    def _manage_record(
+        self,
+    ) -> tuple[CookitRecipesCoordinator | None, RecipeRecord | None]:
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if not isinstance(coordinator, CookitRecipesCoordinator):
+            return None, None
+        return coordinator, coordinator.store.resolve(name=self._manage_name or "")
+
+    async def async_step_manage_detail(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show actions and metadata for one recipe."""
+        coordinator, record = self._manage_record()
+        if coordinator is None:
+            return self.async_abort(reason="not_loaded")
+        if record is None:
+            return self.async_abort(reason="unknown_recipe")
+        variants = ", ".join(record.variants) or "keine"
+        return self.async_show_menu(
+            step_id="manage_detail",
+            menu_options=[
+                "manage_app",
+                "manage_refresh",
+                "manage_meta",
+                "manage_remove",
+                "manage_back",
+                "finish",
+            ],
+            description_placeholders={
+                "name": record.name,
+                "category": record.category or "keine",
+                "tags": ", ".join(record.tags) or "keine",
+                "variants": variants,
+                "cooked": str(record.cook_count),
+            },
+        )
+
+    async def async_step_manage_app(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a persistent notification with the app link."""
+        _coordinator, record = self._manage_record()
+        if record is None:
+            return self.async_abort(reason="unknown_recipe")
+        await self.hass.services.async_call(
+            "persistent_notification",
+            "create",
+            {
+                "notification_id": "cookit_recipe_app",
+                "title": record.name,
+                "message": f"[Rezept in der Home-Connect-App öffnen]({record.app_link})",
+            },
+            blocking=False,
+        )
+        return await self.async_step_manage_detail()
+
+    async def async_step_manage_refresh(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Refresh the selected recipe from its share page."""
+        coordinator, record = self._manage_record()
+        if coordinator is None or record is None:
+            return self.async_abort(reason="not_loaded")
+        if record.share_url:
+            try:
+                fresh = await async_fetch_recipe(
+                    async_get_clientsession(self.hass), record.share_url
+                )
+            except RecipeError:
+                await self.hass.services.async_call(
+                    "persistent_notification",
+                    "create",
+                    {
+                        "notification_id": "cookit_recipe_refresh",
+                        "title": "Rezept konnte nicht aktualisiert werden",
+                        "message": record.name,
+                    },
+                    blocking=False,
+                )
+            else:
+                await coordinator.async_import_recipe(fresh)
+        return await self.async_step_manage_detail()
+
+    async def async_step_manage_meta(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit favorite, category and tags."""
+        coordinator, record = self._manage_record()
+        if coordinator is None or record is None:
+            return self.async_abort(reason="unknown_recipe")
+        if user_input is not None:
+            coordinator.store.set_metadata(
+                record.source_id,
+                favorite=bool(user_input.get("favorite", False)),
+                category=str(user_input.get("category", "")),
+                tags=_split_terms(user_input.get("tags", "")),
+            )
+            await coordinator.async_save()
+            return await self.async_step_manage_detail()
+        return self.async_show_form(
+            step_id="manage_meta",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional("favorite", default=record.favorite): cv.boolean,
+                    vol.Optional(
+                        "category", default=record.category
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=["", *CATEGORIES],
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional("tags", default=", ".join(record.tags)): cv.string,
+                }
+            ),
+        )
+
+    async def async_step_manage_remove(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Remove the managed recipe with confirmation."""
+        _coordinator, record = self._manage_record()
+        if record is None:
+            return self.async_abort(reason="unknown_recipe")
+        self._remove_name = record.name
+        return await self.async_step_remove_recipe_confirm()
+
+    async def async_step_manage_back(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Return to the recipe search."""
+        return await self.async_step_manage_recipes()
+
+    async def async_step_backup(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Backup menu."""
+        return self.async_show_menu(
+            step_id="backup",
+            menu_options=["backup_create", "backup_restore", "finish"],
+        )
+
+    async def async_step_backup_create(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a backup."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if not isinstance(coordinator, CookitRecipesCoordinator):
+            return self.async_abort(reason="not_loaded")
+        self._backup_result = await async_create_backup(self.hass, coordinator)
+        return await self.async_step_backup_done()
+
+    async def async_step_backup_done(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the backup result."""
+        result = self._backup_result or {}
+        return self.async_show_menu(
+            step_id="backup_done",
+            menu_options=["backup", "finish"],
+            description_placeholders={
+                "path": str(result.get("path", "")),
+                "url": str(result.get("url", "")),
+            },
+        )
+
+    async def async_step_backup_restore(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select and restore a backup."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if not isinstance(coordinator, CookitRecipesCoordinator):
+            return self.async_abort(reason="not_loaded")
+        files = await async_list_backups(self.hass)
+        if not files:
+            return self.async_abort(reason="no_backups")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                self._restore_result = await async_restore_backup(
+                    self.hass,
+                    coordinator,
+                    str(user_input.get("file", "")),
+                    replace=bool(user_input.get("replace", False)),
+                )
+            except (OSError, TypeError, ValueError, json.JSONDecodeError):
+                errors["base"] = "invalid_backup"
+            else:
+                await async_sync_weekplan(
+                    self.hass,
+                    coordinator,
+                    list(self.config_entry.options.get(CONF_WEEKPLAN_SELECTS) or []),
+                )
+                return await self.async_step_backup_restored()
+        return self.async_show_form(
+            step_id="backup_restore",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("file"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=files,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional("replace", default=False): cv.boolean,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_backup_restored(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show restore result."""
+        result = self._restore_result or {}
+        return self.async_show_menu(
+            step_id="backup_restored",
+            menu_options=["backup", "finish"],
+            description_placeholders={
+                "created": str(result.get("created", 0)),
+                "updated": str(result.get("updated", 0)),
+                "replace": "ja" if result.get("replace") else "nein",
             },
         )
 

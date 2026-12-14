@@ -8,6 +8,7 @@ import pytest
 from custom_components.cookit_recipes.config_flow import _split_terms
 from custom_components.cookit_recipes.const import (
     CONF_APPLIANCE,
+    CONF_CAPTURE_DELAY,
     CONF_CAPTURE_ENABLED,
     CONF_EXCLUDE_INGREDIENTS,
     CONF_EXCLUDE_WATER,
@@ -618,3 +619,79 @@ async def test_recipe_reminder_timestamp_roundtrip(hass) -> None:
     updated = RecipeRecord(source_id=SOURCE_ID, name="Y", ingredients=("1 Ei",))
     store.upsert(updated)
     assert store.recipes[SOURCE_ID].variant_reminder_at == "2026-12-14T10:00:00+00:00"
+
+
+async def test_auto_capture_unknown_without_notify(hass) -> None:
+    entry = await setup_entry(
+        hass,
+        options={
+            CONF_EXCLUDE_WATER: True,
+            CONF_CAPTURE_ENABLED: True,
+            CONF_SOURCE_ENTITY: "sensor.cookit_source",
+            CONF_VARIANT_ENTITY: "sensor.cookit_variant",
+            CONF_NOTIFY_ENABLED: False,
+        },
+    )
+    hass.states.async_set("sensor.cookit_source", SOURCE_ID)
+    hass.states.async_set("sensor.cookit_variant", VARIANT_ID)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+    await hass.async_block_till_done()
+    assert entry.runtime_data.data.last_detected is not None
+
+
+async def test_auto_capture_unknown_invalid_target(hass) -> None:
+    entry = await setup_entry(
+        hass,
+        options={
+            CONF_EXCLUDE_WATER: True,
+            CONF_CAPTURE_ENABLED: True,
+            CONF_SOURCE_ENTITY: "sensor.cookit_source",
+            CONF_VARIANT_ENTITY: "sensor.cookit_variant",
+            CONF_NOTIFY_ENABLED: True,
+            CONF_NOTIFY_TARGETS: ["notify.does_not_exist"],
+            CONF_NOTIFY_ON_UNKNOWN: True,
+        },
+    )
+    hass.states.async_set("sensor.cookit_source", SOURCE_ID)
+    hass.states.async_set("sensor.cookit_variant", VARIANT_ID)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+    await hass.async_block_till_done()
+    assert entry.runtime_data.data.last_detected is not None
+
+
+async def test_auto_capture_invalid_delay(hass) -> None:
+    entry = await setup_entry(
+        hass,
+        options={
+            CONF_EXCLUDE_WATER: True,
+            CONF_CAPTURE_ENABLED: True,
+            CONF_SOURCE_ENTITY: "sensor.cookit_source",
+            CONF_VARIANT_ENTITY: "sensor.cookit_variant",
+            CONF_CAPTURE_DELAY: "invalid",
+        },
+    )
+    hass.states.async_set("sensor.cookit_source", SOURCE_ID)
+    await hass.async_block_till_done()
+    assert entry.runtime_data._capture_timer is not None
+
+
+async def test_auto_capture_marks_cooked(hass, aioclient_mock) -> None:
+    entry = await setup_entry(
+        hass,
+        options={
+            CONF_EXCLUDE_WATER: True,
+            CONF_CAPTURE_ENABLED: True,
+            CONF_SOURCE_ENTITY: "sensor.cookit_source",
+            CONF_VARIANT_ENTITY: "sensor.cookit_variant",
+        },
+    )
+    aioclient_mock.get(SHARE_URL, text=make_share_html())
+    await hass.services.async_call(DOMAIN, SERVICE_IMPORT_RECIPE, {"url": SHARE_URL}, blocking=True)
+    hass.states.async_set("sensor.cookit_source", SOURCE_ID)
+    hass.states.async_set("sensor.cookit_variant", VARIANT_ID)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+    await hass.async_block_till_done()
+    assert entry.runtime_data.store.recipes[SOURCE_ID].cook_count == 1

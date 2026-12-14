@@ -37,7 +37,9 @@
           "add_recipe": "Add recipe link",
           "add_recipes": "Import several links",
           "remove_recipe": "Remove recipe",
-          "missing_variants": "Notify missing variants"
+          "missing_variants": "Notify missing variants",
+          "manage_recipes": "Manage recipes",
+          "backup": "Backup & Restore"
         }
       },
       "settings": {
@@ -52,7 +54,12 @@
           "notify_enabled": "Enable notifications",
           "notify_targets": "Notification targets",
           "notify_on_import": "Notify on successful import",
-          "notify_on_unknown": "Notify on unknown recipe"
+          "notify_on_unknown": "Notify on unknown recipe",
+          "capture_delay": "Capture delay (seconds)",
+          "exclude_garnishes": "Exclude garnishes",
+          "todo_entity": "Todo target for add_to_todo",
+          "reminder_batch": "Reminder batch size",
+          "weekplan_selects": "Week-plan selects"
         },
         "data_description": {
           "exclude_water": "Removes entries such as 800 ml Wasser from shopping lists.",
@@ -64,7 +71,12 @@
           "notify_enabled": "Sends normal notifications to the selected targets.",
           "notify_targets": "Available notify services, scanned automatically.",
           "notify_on_import": "Notify on a successful import through the service.",
-          "notify_on_unknown": "Notify about unknown recipes from automatic capture."
+          "notify_on_unknown": "Notify about unknown recipes from automatic capture.",
+          "capture_delay": "Wait after a source change, 3–60 seconds.",
+          "exclude_garnishes": "Filters entries such as “to garnish”, “to serve”, decoration.",
+          "todo_entity": "Optional target for the add_to_todo action.",
+          "reminder_batch": "How many individual notifications per run, 5/10/20.",
+          "weekplan_selects": "These input_select entities are updated after import/remove."
         }
       },
       "add_recipe": {
@@ -148,6 +160,71 @@
           "missing_variants": "Notify next",
           "finish": "Finish"
         }
+      },
+      "manage_recipes": {
+        "title": "Manage recipes",
+        "description": "Search and select a recipe. Empty shows the first 20.",
+        "data": {
+          "query": "Search"
+        }
+      },
+      "manage_results": {
+        "title": "Select recipe",
+        "data": {
+          "name": "Recipe"
+        }
+      },
+      "manage_detail": {
+        "title": "Recipe details",
+        "description": "**{name}**\nCategory: {category} · Tags: {tags}\nVariants: {variants} · Cooks: {cooked}",
+        "menu_options": {
+          "manage_app": "Open in app",
+          "manage_refresh": "Refresh",
+          "manage_meta": "Edit metadata",
+          "manage_remove": "Remove",
+          "manage_back": "Back to search",
+          "finish": "Finish"
+        }
+      },
+      "manage_meta": {
+        "title": "Edit metadata",
+        "data": {
+          "favorite": "Favorite",
+          "category": "Category",
+          "tags": "Tags (comma separated)"
+        }
+      },
+      "backup": {
+        "title": "Backup & restore",
+        "menu_options": {
+          "backup_create": "Create backup now",
+          "backup_restore": "Restore backup",
+          "finish": "Finish"
+        }
+      },
+      "backup_done": {
+        "title": "Backup created",
+        "description": "File: `{path}`\n\n[Download backup]({url})",
+        "menu_options": {
+          "backup": "Back to backup",
+          "finish": "Finish"
+        }
+      },
+      "backup_restore": {
+        "title": "Restore backup",
+        "description": "Merge adds/updates. Replace clears the library first and creates a safety backup.",
+        "data": {
+          "file": "Backup file",
+          "replace": "Replace library"
+        }
+      },
+      "backup_restored": {
+        "title": "Backup restored",
+        "description": "New: {created} · Updated: {updated} · Replaced: {replace}",
+        "menu_options": {
+          "backup": "Back to backup",
+          "finish": "Finish"
+        }
       }
     },
     "error": {
@@ -158,13 +235,16 @@
       "notify_targets_required": "Select at least one target to enable notifications.",
       "no_links": "Add at least one share link.",
       "unknown_recipe": "The recipe is no longer in the library.",
-      "not_confirmed": "Confirm the deletion."
+      "not_confirmed": "Confirm the deletion.",
+      "no_matches": "No matches.",
+      "invalid_backup": "The backup is invalid."
     },
     "abort": {
       "not_loaded": "The recipe library is not loaded.",
       "no_recipes": "The recipe library is empty.",
       "unknown_recipe": "The recipe is no longer in the library.",
-      "no_missing_variants": "All recipes already have a variant."
+      "no_missing_variants": "All recipes already have a variant.",
+      "no_backups": "No backups available."
     }
   },
   "entity": {
@@ -177,6 +257,9 @@
       },
       "last_recipe": {
         "name": "Last detected recipe"
+      },
+      "recently_cooked": {
+        "name": "Recently cooked"
       }
     }
   },
@@ -296,6 +379,90 @@
     "notify_missing_variants": {
       "name": "Notify missing variants",
       "description": "Sends up to 10 individual app-link notifications for recipes without a variant; a persistent summary when notifications are disabled."
+    },
+    "set_recipe_meta": {
+      "name": "Set recipe metadata",
+      "description": "Set favorite, category and tags for one recipe.",
+      "fields": {
+        "name": {
+          "name": "Recipe name",
+          "description": "Recipe name."
+        },
+        "source_id": {
+          "name": "Source id",
+          "description": "ContentSourceId."
+        },
+        "favorite": {
+          "name": "Favorite",
+          "description": "Mark as favorite."
+        },
+        "category": {
+          "name": "Category",
+          "description": "One fixed category."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "Free tags."
+        }
+      }
+    },
+    "find_duplicates": {
+      "name": "Find duplicates",
+      "description": "Report recipes with the same normalized name."
+    },
+    "validate_links": {
+      "name": "Validate links",
+      "description": "Check every stored share page."
+    },
+    "repair_links": {
+      "name": "Repair links",
+      "description": "Re-import broken share pages."
+    },
+    "add_to_todo": {
+      "name": "Add to todo",
+      "description": "Add ingredients of several recipes to a todo list.",
+      "fields": {
+        "recipes": {
+          "name": "Recipes",
+          "description": "Recipe names."
+        },
+        "todo_entity": {
+          "name": "Todo target",
+          "description": "Optional target; otherwise configured setting."
+        },
+        "exclude_water": {
+          "name": "Exclude water",
+          "description": "Override the option for this call."
+        }
+      }
+    },
+    "sync_weekplan": {
+      "name": "Sync week plan",
+      "description": "Set the options of the week-plan selects.",
+      "fields": {
+        "selects": {
+          "name": "Selects",
+          "description": "Optional targets; otherwise configured setting."
+        }
+      }
+    },
+    "create_backup": {
+      "name": "Create backup",
+      "description": "Write a JSON backup and return its download link."
+    },
+    "restore_backup": {
+      "name": "Restore backup",
+      "description": "Restore a backup by merging or replacing.",
+      "fields": {
+        "file": {
+          "name": "Backup file",
+          "description": "Filename from /config/cookit/backups."
+        },
+        "replace": {
+          "name": "Replace",
+          "description": "Clear the library first; creates a safety backup."
+        }
+      }
     }
   },
   "exceptions": {

@@ -41,6 +41,13 @@ def _str_tuple(data: Mapping[str, Any], key: str) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _optional_bool(data: Mapping[str, Any], key: str) -> bool:
+    value = data.get(key)
+    if isinstance(value, bool):
+        return value
+    return False
+
+
 def _variant_map(value: Any) -> dict[str, str]:
     if value is None:
         return {}
@@ -72,6 +79,11 @@ class RecipeRecord:
     language: str | None = None
     image: str | None = None
     variants: dict[str, str] = field(default_factory=dict)
+    favorite: bool = False
+    tags: tuple[str, ...] = ()
+    category: str = ""
+    last_cooked_at: str = ""
+    cook_count: int = 0
     variant_reminder_at: str = ""
     imported_at: str = ""
     updated_at: str = ""
@@ -92,6 +104,11 @@ class RecipeRecord:
             "language": self.language,
             "image": self.image,
             "variants": dict(self.variants),
+            "favorite": self.favorite,
+            "tags": list(self.tags),
+            "category": self.category,
+            "last_cooked_at": self.last_cooked_at,
+            "cook_count": self.cook_count,
             "variant_reminder_at": self.variant_reminder_at,
             "imported_at": self.imported_at,
             "updated_at": self.updated_at,
@@ -119,6 +136,11 @@ class RecipeRecord:
             language=_optional_str(data, "language"),
             image=_optional_str(data, "image"),
             variants=_variant_map(data.get("variants")),
+            favorite=_optional_bool(data, "favorite"),
+            tags=_str_tuple(data, "tags") if data.get("tags") is not None else (),
+            category=_optional_str(data, "category") or "",
+            last_cooked_at=_optional_str(data, "last_cooked_at") or "",
+            cook_count=_optional_int(data, "cook_count") or 0,
             variant_reminder_at=_optional_str(data, "variant_reminder_at") or "",
             imported_at=_optional_str(data, "imported_at") or "",
             updated_at=_optional_str(data, "updated_at") or "",

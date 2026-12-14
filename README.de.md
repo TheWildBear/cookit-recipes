@@ -1,5 +1,8 @@
 # Cookit Recipes
 
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=TheWildBear&repository=cookit-recipes&category=integration)
+
+
 Eine Home-Assistant-**Rezeptbibliothek** für Bosch Cookit und alle, die öffentliche
 Home-Connect-Freigabelinks nutzen. Rezepte werden importiert, lokal gespeichert und
 für Wochenplan, Einkaufslisten und die Zuordnung der Geräte-IDs bereitgestellt.
@@ -38,6 +41,8 @@ Bestätigung erfolgt immer am Gerät.
   `notify.*`-Liste wählen; Fehler bleiben persistente HA-Benachrichtigungen.
 - **Erinnerungen für fehlende Varianten:** bis zu 10 Einzelnachrichten mit
   App-Link; bei deaktivierten Benachrichtigungen eine persistente Sammelnachricht.
+- **Rezept-Browser, Historie und Backups:** Rezepte suchen/verwalten, Kochzähler,
+  Link-Prüfung und admin-geschützte Backups.
 - **Unabhängig von der Geräteintegration:** Die Bibliothek liefert nur Daten und
   Aktionen; deine Automation entscheidet, wie das Rezept auf den Cookit kommt.
 
@@ -84,9 +89,15 @@ lädt und importiert ihn. Danach **Nächster Link** oder **Fertig** wählen.
 | Zusätzlich ignorieren | Optionen | Komma-/Zeilenliste weiterer Zutatenbegriffe (Teilstring). |
 | Auto-Erfassung | Optionen | Source-/Variant-Sensoren und Geräteschlüssel; standardmäßig aus. |
 | Benachrichtigungen | Optionen | Aktivieren, gescannte `notify.*`-Ziele und Ereignisse wählen. |
+| Capture-Verzögerung/Cooldown | Optionen | 3–60 s; unbekannte Source-IDs werden nach 24 h erneut gemeldet. |
+| Garnituren ausschließen | Optionen | Filtert „zum Garnieren“, „zum Servieren“, Deko. |
+| Todo-Ziel | Optionen | Optionales Ziel für `add_to_todo`. |
+| Reminder-Batch | Optionen | 5, 10 oder 20 Einzelnachrichten pro Lauf. |
+| Wochenplan-Auswahlen | Optionen | Input-Selects, die nach Import/Entfernen aktualisiert werden. |
 
 Das Optionsmenü enthält zusätzlich **Rezeptlink hinzufügen**, **Mehrere Links
-importieren**, **Rezept entfernen** und **Fehlende Varianten melden**. Details: [docs/GUIDE.de.md](docs/GUIDE.de.md).
+importieren**, **Rezept entfernen**, **Fehlende Varianten melden**, **Rezepte verwalten** und
+**Backup & Restore**. Details: [docs/GUIDE.de.md](docs/GUIDE.de.md).
 
 Die Option lässt sich später über **Konfigurieren** bzw. den Reconfigure-Flow ändern.
 Es werden keine Zugangsdaten gespeichert.
@@ -356,6 +367,21 @@ Zutatenlisten.
 2. `custom_components/cookit_recipes` löschen.
 3. Optional `/config/.storage/cookit_recipes.store` löschen (vorher sichern).
 4. Automationen/Blueprints entfernen, die die Aktionen aufrufen.
+
+### Backups
+
+`create_backup` schreibt `cookit-recipes-YYYYMMDD-HHMMSS.json` nach
+`/config/cookit/backups`, behält die letzten 20 Dateien und liefert einen
+admin-geschützten Download-Link. `restore_backup` führt standardmäßig zusammen;
+`replace: true` leert die Bibliothek vorher und erstellt ein Sicherheitsbackup.
+Das Optionsmenü bietet dasselbe unter **Backup & Restore**.
+
+### Rezeptverwaltung und Metadaten
+
+**Rezepte verwalten** bietet Suche, Details, App-Link, Aktualisieren,
+Favorit/Kategorie/Tags und Entfernen. Kategorien sind fest: Suppe,
+Hauptgericht, Beilage, Backen, Dessert, Frühstück, Sonstiges; Tags sind frei.
+`last_cooked_at`/`cook_count` werden von der automatischen Erfassung gepflegt.
 
 ## Vollständige Dokumentation
 

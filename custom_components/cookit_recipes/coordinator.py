@@ -14,11 +14,13 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_APPLIANCE,
+    CONF_CAPTURE_DELAY,
     CONF_CAPTURE_ENABLED,
     CONF_NOTIFY_ON_UNKNOWN,
     CONF_SOURCE_ENTITY,
     CONF_VARIANT_ENTITY,
     DEFAULT_APPLIANCE,
+    DEFAULT_CAPTURE_DELAY,
     DEFAULT_CAPTURE_ENABLED,
     DEFAULT_NOTIFY_ON_UNKNOWN,
     DOMAIN,
@@ -63,7 +65,12 @@ class CookitRecipesCoordinator(DataUpdateCoordinator[CookitRecipesSnapshot]):
             return
         if self._capture_timer is not None:
             self._capture_timer()
-        self._capture_timer = async_call_later(self.hass, 5, self._async_capture)
+        delay = self.options.get(CONF_CAPTURE_DELAY, DEFAULT_CAPTURE_DELAY)
+        try:
+            seconds = max(3, min(60, int(delay)))
+        except (TypeError, ValueError):
+            seconds = DEFAULT_CAPTURE_DELAY
+        self._capture_timer = async_call_later(self.hass, seconds, self._async_capture)
 
     async def _async_capture(self, _now: Any) -> None:
         self._capture_timer = None
@@ -84,13 +91,21 @@ class CookitRecipesCoordinator(DataUpdateCoordinator[CookitRecipesSnapshot]):
         known, _name = await self.async_set_variant(
             source_state.state, variant_state.state, appliance
         )
-        if not known and self.options.get(CONF_NOTIFY_ON_UNKNOWN, DEFAULT_NOTIFY_ON_UNKNOWN):
-            await async_notify_unknown(
+        if known:
+            self.store.mark_cooked(source_state.state)
+            await self.async_save()
+        elif (  # noqa: SIM102
+            self.options.get(CONF_NOTIFY_ON_UNKNOWN, DEFAULT_NOTIFY_ON_UNKNOWN)
+            and self.store.should_notify_unknown(source_state.state)
+        ):
+            if await async_notify_unknown(
                 self.hass,
                 self.options,
                 source_state.state,
                 variant_state.state,
-            )
+            ):
+                self.store.mark_unknown_notified(source_state.state)
+                await self.async_save()
 
     @callback
     def async_stop_capture(self) -> None:

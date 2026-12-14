@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- Recipe browser with search, details, app link, refresh, metadata and removal.
+- Recipe metadata: favorites, free tags, fixed categories.
+- Cook history (`last_cooked_at`, `cook_count`) and upcoming `recently_cooked` sensor.
+- Filtered `list_recipes` (favorite, tag, category, variant status).
+- New actions: `set_recipe_meta`, `find_duplicates`, `validate_links`,
+  `repair_links`, `add_to_todo`, `sync_weekplan`, `create_backup`,
+  `restore_backup`.
+- Backup files under `/config/cookit/backups`, admin-only download link, restore
+  with merge or replace and automatic safety backup.
+- Settings: capture delay, garnish filter, todo target, reminder batch size,
+  week-plan selects, 24 h capture cooldown.
+- Marketplace badge/My link and monthly missing-variant blueprint.
+
 ## 0.2.1
 
 - New `notify_missing_variants` action and options/dashboard entry: up to 10

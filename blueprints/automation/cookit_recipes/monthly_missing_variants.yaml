@@ -1,0 +1,39 @@
+blueprint:
+  name: Cookit Recipes - monthly missing-variant reminder
+  description: >-
+    Sends the missing-variant reminders once a month. The action sends at most
+    the configured batch size (default 10) and creates a persistent summary when
+    notifications are disabled.
+  domain: automation
+  input:
+    day:
+      name: Day of month
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 28
+          mode: box
+    time:
+      name: Time
+      default: "09:00:00"
+      selector:
+        time:
+
+variables:
+  day: !input day
+  at: !input time
+
+triggers:
+  - trigger: time
+    at: !input time
+
+conditions:
+  - condition: template
+    value_template: "{{ now().day == day | int }}"
+
+actions:
+  - action: cookit_recipes.notify_missing_variants
+
+mode: single
+max_exceeded: silent

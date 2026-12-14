@@ -17,6 +17,7 @@ from homeassistant.helpers.issue_registry import (
 )
 
 from .api import RecipeError, async_fetch_recipe
+from .backup import BackupDownloadView
 from .const import (
     CONF_INITIAL_IMPORTED,
     CONF_INITIAL_URL,
@@ -38,6 +39,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Register the integration-wide service actions."""
     await async_register_services(hass)
+    hass.http.register_view(BackupDownloadView(hass))
     return True
 
 

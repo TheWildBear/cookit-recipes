@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from custom_components.cookit_recipes.const import STORAGE_KEY, STORAGE_VERSION
 from custom_components.cookit_recipes.models import Detection, RecipeRecord
 from custom_components.cookit_recipes.store import RecipeStore, StoreError
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from tests.helpers import SOURCE_ID, VARIANT_ID
 
@@ -183,3 +186,75 @@ async def test_recipe_record_drops_empty_variant() -> None:
         }
     )
     assert record.variants == {"other": VARIANT_ID}
+
+
+async def test_store_metadata_and_history(hass) -> None:
+    store = RecipeStore(hass)
+    await store.async_load()
+    record = make_record()
+    store.upsert(record)
+    updated = store.set_metadata(
+        SOURCE_ID, favorite=True, category="Hauptgericht", tags=["schnell", " vegetarisch "]
+    )
+    assert updated is not None
+    assert updated.favorite is True
+    assert updated.category == "Hauptgericht"
+    assert updated.tags == ("schnell", "vegetarisch")
+
+    cooked = store.mark_cooked(SOURCE_ID)
+    assert cooked is not None
+    assert cooked.cook_count == 1
+    assert cooked.last_cooked_at
+
+    assert store.should_notify_unknown("unknown-source") is True
+    store.mark_unknown_notified("unknown-source")
+    assert store.should_notify_unknown("unknown-source") is False
+    store._notified_sources["unknown-source"] = (
+        dt_util.utcnow() - timedelta(hours=25)
+    ).isoformat()
+    assert store.should_notify_unknown("unknown-source") is True
+    store._notified_sources["bad"] = "not-a-date"
+    assert store.should_notify_unknown("bad") is True
+
+    assert store.set_metadata("missing") is None
+    assert store.mark_cooked("missing") is None
+
+
+async def test_store_preserves_metadata_on_update(hass) -> None:
+    store = RecipeStore(hass)
+    await store.async_load()
+    store.upsert(
+        make_record(
+            favorite=True,
+            tags=("tag",),
+            category="Dessert",
+            last_cooked_at="2026-12-14T10:00:00+00:00",
+            cook_count=3,
+        )
+    )
+    store.upsert(make_record(name="Updated"))
+    record = store.recipes[SOURCE_ID]
+    assert record.name == "Updated"
+    assert record.favorite is True
+    assert record.tags == ("tag",)
+    assert record.category == "Dessert"
+    assert record.cook_count == 3
+
+
+async def test_store_notified_roundtrip_and_replace(hass) -> None:
+    store = RecipeStore(hass)
+    await store.async_load()
+    store.upsert(make_record())
+    store.mark_unknown_notified("pending-source")
+    await store.async_save()
+
+    reloaded = RecipeStore(hass)
+    await reloaded.async_load()
+    assert reloaded.should_notify_unknown("pending-source") is False
+
+    exported = reloaded.export()
+    other = RecipeStore(hass)
+    await other.async_load()
+    other.upsert(make_record(source_id="other", name="Other"))
+    assert other.replace_from_export(exported) == (1, 0)
+    assert list(other.recipes) == [SOURCE_ID]

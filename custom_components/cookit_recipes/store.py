@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -11,7 +12,12 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .api import build_app_link
-from .const import DEFAULT_APPLIANCE, STORAGE_KEY, STORAGE_VERSION
+from .const import (
+    CAPTURE_COOLDOWN_HOURS,
+    DEFAULT_APPLIANCE,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+)
 from .models import CookitRecipesSnapshot, Detection, RecipeRecord
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,6 +36,7 @@ class RecipeStore:
         self._pending_variants: dict[str, dict[str, str]] = {}
         self._last_import: str | None = None
         self._last_detected: Detection | None = None
+        self._notified_sources: dict[str, str] = {}
 
     async def async_load(self) -> None:
         """Load the store from disk."""
@@ -67,6 +74,7 @@ class RecipeStore:
             if clean:
                 self._pending_variants[source_id] = clean
 
+        self._load_notified_sources(stored)
         last_import = stored.get("last_import")
         self._last_import = last_import if isinstance(last_import, str) else None
 
@@ -76,6 +84,16 @@ class RecipeStore:
                 self._last_detected = Detection.from_dict(detected)
             except (TypeError, ValueError):
                 self._last_detected = None
+
+    def _load_notified_sources(self, stored: Mapping[str, Any]) -> None:
+        notified = stored.get("notified_sources")
+        if not isinstance(notified, dict):
+            return
+        self._notified_sources = {
+            str(source): str(timestamp)
+            for source, timestamp in notified.items()
+            if isinstance(source, str) and isinstance(timestamp, str)
+        }
 
     async def async_save(self) -> None:
         """Persist the current data."""
@@ -125,6 +143,12 @@ class RecipeStore:
             record.imported_at = existing.imported_at or now
             record.updated_at = now
             record.variant_reminder_at = existing.variant_reminder_at
+            record.favorite = existing.favorite
+            record.tags = existing.tags
+            record.category = existing.category
+            record.last_cooked_at = existing.last_cooked_at
+            record.cook_count = existing.cook_count
+            self._notified_sources.pop(record.source_id, None)
             if not record.variants:
                 record.variants = dict(existing.variants)
             self._recipes[record.source_id] = record
@@ -139,6 +163,7 @@ class RecipeStore:
             record.variants.update(pending)
         self._recipes[record.source_id] = record
         self._last_import = now
+        self._notified_sources.pop(record.source_id, None)
         self._apply_detected_name(record)
         return True, False
 
@@ -157,6 +182,50 @@ class RecipeStore:
         record.variants[appliance] = variant_id
         record.updated_at = dt_util.utcnow().isoformat()
         return True, record.name
+
+    def set_metadata(
+        self,
+        source_id: str,
+        *,
+        favorite: bool | None = None,
+        category: str | None = None,
+        tags: list[str] | None = None,
+    ) -> RecipeRecord | None:
+        """Update user metadata for a recipe."""
+        record = self._recipes.get(source_id)
+        if record is None:
+            return None
+        if favorite is not None:
+            record.favorite = favorite
+        if category is not None:
+            record.category = category
+        if tags is not None:
+            record.tags = tuple(tag.strip() for tag in tags if tag.strip())
+        record.updated_at = dt_util.utcnow().isoformat()
+        return record
+
+    def mark_cooked(self, source_id: str) -> RecipeRecord | None:
+        """Record a cooked run for a recipe."""
+        record = self._recipes.get(source_id)
+        if record is None:
+            return None
+        record.last_cooked_at = dt_util.utcnow().isoformat()
+        record.cook_count += 1
+        return record
+
+    def should_notify_unknown(self, source_id: str) -> bool:
+        """Return True when an unknown source has not been notified recently."""
+        last = self._notified_sources.get(source_id)
+        if not last:
+            return True
+        parsed = dt_util.parse_datetime(last)
+        if parsed is None:
+            return True
+        return (dt_util.utcnow() - parsed) >= timedelta(hours=CAPTURE_COOLDOWN_HOURS)
+
+    def mark_unknown_notified(self, source_id: str) -> None:
+        """Remember that an unknown source was notified."""
+        self._notified_sources[source_id] = dt_util.utcnow().isoformat()
 
     def set_detection(self, detection: Detection) -> None:
         """Remember the last detected recipe."""
@@ -250,6 +319,13 @@ class RecipeStore:
         if isinstance(last_import, str):
             self._last_import = last_import
         self._restore_detection(data.get("last_detected"))
+        notified = data.get("notified_sources")
+        if isinstance(notified, dict):
+            self._notified_sources = {
+                str(source): str(timestamp)
+                for source, timestamp in notified.items()
+                if isinstance(source, str) and isinstance(timestamp, str)
+            }
         return created, updated
 
     def _restore_pending(self, pending: Any) -> None:
@@ -285,6 +361,14 @@ class RecipeStore:
         if record is not None:
             self._last_detected.name = record.name
 
+    def replace_from_export(self, data: Mapping[str, Any]) -> tuple[int, int]:
+        """Replace the library with an export."""
+        self._recipes = {}
+        self._pending_variants = {}
+        self._last_detected = None
+        self._notified_sources = {}
+        return self.import_export(data)
+
     def export(self) -> dict[str, Any]:
         """Export the complete store for backup or migration."""
         return {
@@ -293,6 +377,7 @@ class RecipeStore:
             "pending_variants": {key: dict(value) for key, value in self._pending_variants.items()},
             "last_import": self._last_import,
             "last_detected": self._last_detected.to_dict() if self._last_detected else None,
+            "notified_sources": dict(self._notified_sources),
         }
 
     def _as_dict(self) -> dict[str, Any]:
@@ -301,6 +386,7 @@ class RecipeStore:
             "pending_variants": {key: dict(value) for key, value in self._pending_variants.items()},
             "last_import": self._last_import,
             "last_detected": self._last_detected.to_dict() if self._last_detected else None,
+            "notified_sources": dict(self._notified_sources),
         }
 
 

@@ -37,7 +37,9 @@
           "add_recipe": "Rezeptlink hinzufügen",
           "add_recipes": "Mehrere Links importieren",
           "remove_recipe": "Rezept entfernen",
-          "missing_variants": "Fehlende Varianten melden"
+          "missing_variants": "Fehlende Varianten melden",
+          "manage_recipes": "Rezepte verwalten",
+          "backup": "Backup & Restore"
         }
       },
       "settings": {
@@ -52,7 +54,12 @@
           "notify_enabled": "Benachrichtigungen aktivieren",
           "notify_targets": "Benachrichtigungsziele",
           "notify_on_import": "Erfolgreichen Import melden",
-          "notify_on_unknown": "Unbekanntes Rezept melden"
+          "notify_on_unknown": "Unbekanntes Rezept melden",
+          "capture_delay": "Capture-Verzögerung (Sekunden)",
+          "exclude_garnishes": "Garnituren ausschließen",
+          "todo_entity": "Todo-Ziel für add_to_todo",
+          "reminder_batch": "Reminder-Batchgröße",
+          "weekplan_selects": "Wochenplan-Auswahlen"
         },
         "data_description": {
           "exclude_water": "Entfernt Einträge wie 800 ml Wasser aus Einkaufslisten.",
@@ -64,7 +71,12 @@
           "notify_enabled": "Sendet normale Benachrichtigungen an die ausgewählten Ziele.",
           "notify_targets": "Verfügbare notify-Services, automatisch gescannt.",
           "notify_on_import": "Meldet einen erfolgreichen Import über den Service.",
-          "notify_on_unknown": "Meldet unbekannte Rezepte aus der automatischen Erfassung."
+          "notify_on_unknown": "Meldet unbekannte Rezepte aus der automatischen Erfassung.",
+          "capture_delay": "Wartezeit nach einer Source-Änderung, 3–60 Sekunden.",
+          "exclude_garnishes": "Filtert Einträge mit „zum Garnieren“, „zum Servieren“, Deko usw.",
+          "todo_entity": "Optionales Ziel für die Aktion add_to_todo.",
+          "reminder_batch": "Wie viele Einzelnachrichten pro Lauf, 5/10/20.",
+          "weekplan_selects": "Diese input_select-Entitäten werden nach Import/Entfernen automatisch aktualisiert."
         }
       },
       "add_recipe": {
@@ -148,6 +160,71 @@
           "missing_variants": "Nächste melden",
           "finish": "Fertig"
         }
+      },
+      "manage_recipes": {
+        "title": "Rezepte verwalten",
+        "description": "Rezept suchen und auswählen. Leer lassen zeigt die ersten 20.",
+        "data": {
+          "query": "Suche"
+        }
+      },
+      "manage_results": {
+        "title": "Rezept auswählen",
+        "data": {
+          "name": "Rezept"
+        }
+      },
+      "manage_detail": {
+        "title": "Rezeptdetails",
+        "description": "**{name}**\nKategorie: {category} · Tags: {tags}\nVarianten: {variants} · Kochvorgänge: {cooked}",
+        "menu_options": {
+          "manage_app": "In App öffnen",
+          "manage_refresh": "Aktualisieren",
+          "manage_meta": "Metadaten bearbeiten",
+          "manage_remove": "Entfernen",
+          "manage_back": "Zurück zur Suche",
+          "finish": "Fertig"
+        }
+      },
+      "manage_meta": {
+        "title": "Metadaten bearbeiten",
+        "data": {
+          "favorite": "Favorit",
+          "category": "Kategorie",
+          "tags": "Tags (Komma-getrennt)"
+        }
+      },
+      "backup": {
+        "title": "Backup & Restore",
+        "menu_options": {
+          "backup_create": "Backup jetzt erstellen",
+          "backup_restore": "Backup wiederherstellen",
+          "finish": "Fertig"
+        }
+      },
+      "backup_done": {
+        "title": "Backup erstellt",
+        "description": "Datei: `{path}`\n\n[Backup herunterladen]({url})",
+        "menu_options": {
+          "backup": "Zurück zu Backup",
+          "finish": "Fertig"
+        }
+      },
+      "backup_restore": {
+        "title": "Backup wiederherstellen",
+        "description": "Merge ergänzt/aktualisiert. Ersetzen leert die Bibliothek vorher und erstellt automatisch ein Sicherheitsbackup.",
+        "data": {
+          "file": "Backup-Datei",
+          "replace": "Bibliothek ersetzen"
+        }
+      },
+      "backup_restored": {
+        "title": "Backup wiederhergestellt",
+        "description": "Neu: {created} · Aktualisiert: {updated} · Ersetzt: {replace}",
+        "menu_options": {
+          "backup": "Zurück zu Backup",
+          "finish": "Fertig"
+        }
       }
     },
     "error": {
@@ -158,13 +235,16 @@
       "notify_targets_required": "Für Benachrichtigungen muss mindestens ein Ziel ausgewählt sein.",
       "no_links": "Bitte mindestens einen Freigabelink einfügen.",
       "unknown_recipe": "Das Rezept ist nicht mehr in der Bibliothek.",
-      "not_confirmed": "Bitte das Löschen bestätigen."
+      "not_confirmed": "Bitte das Löschen bestätigen.",
+      "no_matches": "Keine Treffer.",
+      "invalid_backup": "Das Backup ist ungültig."
     },
     "abort": {
       "not_loaded": "Die Rezeptbibliothek ist nicht geladen.",
       "no_recipes": "Die Rezeptbibliothek ist leer.",
       "unknown_recipe": "Das Rezept ist nicht mehr in der Bibliothek.",
-      "no_missing_variants": "Alle Rezepte haben bereits eine Variante."
+      "no_missing_variants": "Alle Rezepte haben bereits eine Variante.",
+      "no_backups": "Keine Backups vorhanden."
     }
   },
   "entity": {
@@ -177,6 +257,9 @@
       },
       "last_recipe": {
         "name": "Zuletzt erkanntes Rezept"
+      },
+      "recently_cooked": {
+        "name": "Zuletzt gekocht"
       }
     }
   },
@@ -296,6 +379,90 @@
     "notify_missing_variants": {
       "name": "Fehlende Varianten melden",
       "description": "Sendet bis zu 10 Einzelnachrichten mit App-Link für Rezepte ohne Variante; bei deaktivierten Benachrichtigungen eine persistente Sammelnachricht."
+    },
+    "set_recipe_meta": {
+      "name": "Rezept-Metadaten setzen",
+      "description": "Setzt Favorit, Kategorie und Tags eines Rezepts.",
+      "fields": {
+        "name": {
+          "name": "Rezeptname",
+          "description": "Rezeptname."
+        },
+        "source_id": {
+          "name": "Source-ID",
+          "description": "ContentSourceId."
+        },
+        "favorite": {
+          "name": "Favorit",
+          "description": "Als Favorit markieren."
+        },
+        "category": {
+          "name": "Kategorie",
+          "description": "Eine feste Kategorie."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "Freie Tags."
+        }
+      }
+    },
+    "find_duplicates": {
+      "name": "Duplikate finden",
+      "description": "Meldet Rezepte mit gleichem normalisiertem Namen."
+    },
+    "validate_links": {
+      "name": "Links prüfen",
+      "description": "Prüft alle gespeicherten Freigabeseiten."
+    },
+    "repair_links": {
+      "name": "Links reparieren",
+      "description": "Importiert fehlerhafte Freigabeseiten erneut."
+    },
+    "add_to_todo": {
+      "name": "Zur Todo hinzufügen",
+      "description": "Fügt die Zutaten mehrerer Rezepte einer Todo-Liste hinzu.",
+      "fields": {
+        "recipes": {
+          "name": "Rezepte",
+          "description": "Rezeptnamen."
+        },
+        "todo_entity": {
+          "name": "Todo-Ziel",
+          "description": "Optionales Ziel; sonst Einstellung."
+        },
+        "exclude_water": {
+          "name": "Wasser ausschließen",
+          "description": "Option für diesen Aufruf überschreiben."
+        }
+      }
+    },
+    "sync_weekplan": {
+      "name": "Wochenplan synchronisieren",
+      "description": "Setzt die Optionen der Wochenplan-Auswahlen.",
+      "fields": {
+        "selects": {
+          "name": "Auswahlen",
+          "description": "Optionales Ziel; sonst Einstellung."
+        }
+      }
+    },
+    "create_backup": {
+      "name": "Backup erstellen",
+      "description": "Schreibt ein JSON-Backup und liefert den Download-Link."
+    },
+    "restore_backup": {
+      "name": "Backup wiederherstellen",
+      "description": "Stellt ein Backup zusammenführend oder ersetzend wieder her.",
+      "fields": {
+        "file": {
+          "name": "Backup-Datei",
+          "description": "Dateiname aus /config/cookit/backups."
+        },
+        "replace": {
+          "name": "Ersetzen",
+          "description": "Bibliothek vorher leeren; erstellt ein Sicherheitsbackup."
+        }
+      }
     }
   },
   "exceptions": {

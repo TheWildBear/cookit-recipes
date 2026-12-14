@@ -90,6 +90,8 @@ The menu contains:
 - **Import several links**
 - **Remove recipe**
 - **Notify missing variants**
+- **Manage recipes**
+- **Backup & Restore**
 
 ### Settings reference
 
@@ -104,6 +106,11 @@ The menu contains:
 | Enable notifications | off | Sends normal notifications to the selected targets. |
 | Notification targets | empty | Multi-select of all available `notify.*` services. The list is scanned when the settings form opens. `notify.send_message` is excluded because it needs a different data shape. |
 | Notify on successful import | on | Sends a notification after a successful import through the action. Config-flow imports show their own success page and do not notify. |
+| Capture delay | 5 s | Wait after a source change, 3–60 s. |
+| Exclude garnishes | off | Filter “to garnish”, “to serve”, decoration. |
+| Todo target | empty | Optional target for `add_to_todo`. |
+| Reminder batch | 10 | 5, 10 or 20 individual reminders per run. |
+| Week-plan selects | empty | Input-selects updated after import/remove. |
 | Notify on unknown recipe | on | Sends a notification when automatic capture sees a source id that is not in the library. |
 
 If automatic capture is enabled without both sensors, or notifications are
@@ -400,6 +407,12 @@ than duplicates.
 - `refresh_recipe(name|source_id)`
 - `refresh_all`
 - `notify_missing_variants`
+- `set_recipe_meta`
+- `find_duplicates`
+- `validate_links` / `repair_links`
+- `add_to_todo`
+- `sync_weekplan`
+- `create_backup` / `restore_backup`
 - `export_data`
 - `import_data(data)`
 
@@ -445,3 +458,51 @@ the Marketplace because ADR-0004 does not allow new core integrations that
 scrape websites. The Marketplace still uses the HACS catalog, `hacs.json` and
 the HACS action. MIT licence; unofficial project, not affiliated with Bosch,
 BSH or Home Connect.
+
+
+## 18. Recipe management, history and backup
+
+### Manage recipes
+
+**Configure → Manage recipes** searches by name/source id and opens a detail
+menu: open in app, refresh, edit favorite/category/tags, remove. Categories are
+fixed; tags are free. `last_cooked_at` and `cook_count` are maintained by
+automatic capture.
+
+### Filtered search
+
+`list_recipes` accepts `favorite`, `tag`, `category` and `has_variant`, so a
+dashboard/script can build filtered views.
+
+### Validate and repair links
+
+- `validate_links` → `ok`, `broken`, `without_url`, `errors`
+- `repair_links` → re-imports broken share pages
+
+Both run manually; no polling.
+
+### Todo
+
+Set an optional todo target in the settings and call
+`add_to_todo(recipes, todo_entity, exclude_water)`. It respects the same
+ingredient filters and skips existing list entries.
+
+### Backup
+
+`create_backup` writes `/config/cookit/backups/cookit-recipes-YYYYMMDD-HHMMSS.json`,
+keeps the last 20 and returns an **admin-only** download URL. The options menu
+**Backup & Restore** creates, lists and restores backups. Restore merges by
+default; replace clears the library first and creates a safety backup. Backups
+contain recipes, variants, tags/favorites/categories, pending variants and last
+detection; integration settings are not included.
+
+### Duplicates and week plan
+
+`find_duplicates` reports recipes with the same normalized name; nothing is
+deleted automatically. `sync_weekplan` updates the configured input-selects,
+which also happens after import/remove when the selects are configured.
+
+### Monthly reminder blueprint
+
+`blueprints/automation/cookit_recipes/monthly_missing_variants.yaml` calls
+`notify_missing_variants` once a month at a chosen day/time.

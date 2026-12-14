@@ -84,6 +84,42 @@ class CookitRecipesLastImportSensor(CookitRecipesEntity):
         return dt_util.parse_datetime(value)
 
 
+class CookitRecipesRecentlyCookedSensor(CookitRecipesEntity):
+    """The most recent cooked recipes."""
+
+    _attr_translation_key = "recently_cooked"
+    _attr_icon = "mdi:chef-hat"
+
+    def __init__(self, coordinator: CookitRecipesCoordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id)
+        self._attr_unique_id = f"{entry_id}_recently_cooked"
+
+    def _recent(self) -> list[Any]:
+        cooked = [
+            record
+            for record in self.coordinator.data.recipes.values()
+            if record.last_cooked_at
+        ]
+        cooked.sort(key=lambda record: record.last_cooked_at, reverse=True)
+        return [
+            {
+                "name": record.name,
+                "last_cooked_at": record.last_cooked_at,
+                "cook_count": record.cook_count,
+            }
+            for record in cooked[:5]
+        ]
+
+    @property
+    def native_value(self) -> str:
+        recent = self._recent()
+        return str(recent[0]["name"]) if recent else "none"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"recent": self._recent()}
+
+
 class CookitRecipesLastRecipeSensor(CookitRecipesEntity):
     """The last recipe reported by the appliance."""
 
@@ -126,5 +162,6 @@ async def async_setup_entry(
             CookitRecipesCountSensor(coordinator, entry.entry_id),
             CookitRecipesLastImportSensor(coordinator, entry.entry_id),
             CookitRecipesLastRecipeSensor(coordinator, entry.entry_id),
+            CookitRecipesRecentlyCookedSensor(coordinator, entry.entry_id),
         ]
     )

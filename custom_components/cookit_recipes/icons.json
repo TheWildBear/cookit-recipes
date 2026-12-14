@@ -9,6 +9,9 @@
       },
       "last_recipe": {
         "default": "mdi:pot-steam"
+      },
+      "recently_cooked": {
+        "default": "mdi:chef-hat"
       }
     }
   },

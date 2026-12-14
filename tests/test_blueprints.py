@@ -47,6 +47,10 @@ def test_blueprint_metadata() -> None:
     assert weekplan["triggers"][0]["trigger"] == "state"
     assert weekplan["mode"] == "single"
 
+    monthly = load("monthly_missing_variants.yaml")
+    assert monthly["blueprint"]["domain"] == "automation"
+    assert monthly["triggers"][0]["trigger"] == "time"
+
 
 def test_all_templates_compile() -> None:
     environment = jinja2.Environment()

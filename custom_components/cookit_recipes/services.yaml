@@ -66,3 +66,56 @@ refresh_recipe:
         text:
 refresh_all: {}
 notify_missing_variants: {}
+set_recipe_meta:
+  fields:
+    name:
+      selector:
+        text:
+    source_id:
+      selector:
+        text:
+    favorite:
+      selector:
+        boolean:
+    category:
+      selector:
+        select:
+          options: ["", "Suppe", "Hauptgericht", "Beilage", "Backen", "Dessert", "Frühstück", "Sonstiges"]
+    tags:
+      selector:
+        text:
+          multiple: true
+find_duplicates: {}
+validate_links: {}
+repair_links: {}
+add_to_todo:
+  fields:
+    recipes:
+      required: true
+      selector:
+        text:
+          multiple: true
+    todo_entity:
+      selector:
+        entity:
+          domain: todo
+    exclude_water:
+      selector:
+        boolean:
+sync_weekplan:
+  fields:
+    selects:
+      selector:
+        entity:
+          domain: input_select
+          multiple: true
+create_backup: {}
+restore_backup:
+  fields:
+    file:
+      required: true
+      selector:
+        text:
+    replace:
+      selector:
+        boolean:

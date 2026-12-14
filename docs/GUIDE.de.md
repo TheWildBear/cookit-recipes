@@ -86,6 +86,8 @@ Menü:
 - **Mehrere Links importieren**
 - **Rezept entfernen**
 - **Fehlende Varianten melden**
+- **Rezepte verwalten**
+- **Backup & Restore**
 
 ### Einstellungsreferenz
 
@@ -100,6 +102,11 @@ Menü:
 | Benachrichtigungen aktivieren | aus | Sendet normale Benachrichtigungen an die Ziele. |
 | Benachrichtigungsziele | leer | Multi-Select aller verfügbaren `notify.*`-Services; wird beim Öffnen gescannt. `notify.send_message` ist ausgeschlossen. |
 | Erfolgreichen Import melden | an | Meldet einen erfolgreichen Import über die Aktion. Config-Flow-Importe zeigen ihre eigene Erfolgsseite. |
+| Capture-Verzögerung | 5 s | Wartezeit nach Source-Änderung, 3–60 s. |
+| Garnituren ausschließen | aus | Filtert Garnier-/Servier-/Deko-Einträge. |
+| Todo-Ziel | leer | Optionales Ziel für `add_to_todo`. |
+| Reminder-Batch | 10 | 5, 10 oder 20 Einzelnachrichten pro Lauf. |
+| Wochenplan-Auswahlen | leer | Input-Selects, die nach Import/Entfernen aktualisiert werden. |
 | Unbekanntes Rezept melden | an | Meldet eine unbekannte Source-ID aus der automatischen Erfassung. |
 
 Automatische Erfassung ohne beide Sensoren oder Benachrichtigungen ohne Ziel
@@ -392,6 +399,12 @@ statt zu duplizieren.
 - `refresh_recipe(name|source_id)`
 - `refresh_all`
 - `notify_missing_variants`
+- `set_recipe_meta`
+- `find_duplicates`
+- `validate_links` / `repair_links`
+- `add_to_todo`
+- `sync_weekplan`
+- `create_backup` / `restore_backup`
 - `export_data`
 - `import_data(data)`
 
@@ -436,3 +449,50 @@ Marketplace, weil ADR-0004 neue Core-Integrationen mit Webscraping ausschließt.
 Der Marketplace nutzt weiterhin den HACS-Katalog, `hacs.json` und die HACS-Action.
 MIT-Lizenz;
 inoffiziell, nicht mit Bosch, BSH oder Home Connect verbunden.
+
+
+## 18. Rezeptverwaltung, Historie und Backup
+
+### Rezepte verwalten
+
+**Konfigurieren → Rezepte verwalten** sucht nach Name/Source-ID und öffnet ein
+Detailmenü: in App öffnen, aktualisieren, Favorit/Kategorie/Tags bearbeiten,
+entfernen. Kategorien sind fest, Tags frei. `last_cooked_at` und `cook_count`
+werden von der automatischen Erfassung gepflegt.
+
+### Gefilterte Suche
+
+`list_recipes` akzeptiert `favorite`, `tag`, `category` und `has_variant`.
+
+### Links prüfen/reparieren
+
+- `validate_links` → `ok`, `broken`, `without_url`, `errors`
+- `repair_links` → importiert fehlerhafte Freigabeseiten erneut
+
+Nur manuell, kein Polling.
+
+### Todo
+
+Optionales Todo-Ziel in den Einstellungen; `add_to_todo(recipes, todo_entity,
+exclude_water)` respektiert die Zutatenfilter und überspringt vorhandene
+Einträge.
+
+### Backup
+
+`create_backup` schreibt `/config/cookit/backups/cookit-recipes-YYYYMMDD-HHMMSS.json`,
+behält die letzten 20 und liefert einen **admin-geschützten** Download-Link.
+Das Optionsmenü **Backup & Restore** erstellt, listet und restauriert Backups.
+Restore führt standardmäßig zusammen; Ersetzen leert vorher und erstellt ein
+Sicherheitsbackup. Backups enthalten Rezepte, Varianten, Tags/Favoriten/
+Kategorien, Pending-Varianten und letzte Erkennung; Einstellungen nicht.
+
+### Duplikate und Wochenplan
+
+`find_duplicates` meldet Rezepte mit gleichem normalisiertem Namen; nichts wird
+automatisch gelöscht. `sync_weekplan` aktualisiert die konfigurierten
+Input-Selects; das passiert bei konfigurierten Selects auch nach Import/Entfernen.
+
+### Monatlicher Erinnerungs-Blueprint
+
+`blueprints/automation/cookit_recipes/monthly_missing_variants.yaml` ruft
+`notify_missing_variants` monatlich am gewählten Tag/Uhrzeit auf.
