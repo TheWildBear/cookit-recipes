@@ -1,3 +1,9 @@
+## 0.4.0
+
+- New `cookit_recipes.import_catalog_recipe` service: imports a recipe from the public Home Connect recipe catalog (anonymous, read-only) into the local library, including ingredients, preparation steps, nutrition values, image and Cookit variant id.
+- Recipes from the catalog are marked with `source: catalog`; `refresh_recipe` and `refresh_all` refresh them from the catalog without a share link.
+- `RecipeRecord` and backups now carry optional `steps`, `nutrition` and `source` fields (older records and exports remain compatible).
+
 # Changelog
 
 ## 0.3.0

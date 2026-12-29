@@ -124,6 +124,24 @@ Response: `source_id`, `name`, `created`, `updated`, `servings`, `ingredients`
 (count). Re-importing the same `source_id` updates the record and keeps learned
 variant ids.
 
+### `cookit_recipes.import_catalog_recipe`
+
+Imports a recipe from the public Home Connect recipe catalog (anonymous,
+read-only query of the recipe web app, including ingredients, preparation
+steps, nutrition values, image and Cookit variant id) into the local library:
+
+```yaml
+action: cookit_recipes.import_catalog_recipe
+data:
+  source_id: "cecdb6ed-dcc2-4d3c-97ae-b5fb6375ebbb"
+response_variable: imported
+```
+
+`variant_id` is optional and defaults to the first variant. Catalog recipes
+carry `source: catalog`; `refresh_recipe`/`refresh_all` refresh them from the
+catalog even without a share link. Records and backups now include optional
+`steps`, `nutrition` and `source` fields; older recipes remain compatible.
+
 ### `cookit_recipes.get_recipe`
 
 Return one recipe by name or source id (exactly one).

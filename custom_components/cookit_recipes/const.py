@@ -9,7 +9,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "cookit_recipes"
 NAME: Final = "Cookit Recipes"
-VERSION: Final = "0.3.0"
+VERSION: Final = "0.4.0"
 
 PLATFORMS: Final = [Platform.SENSOR]
 
@@ -91,6 +91,7 @@ SERVICE_ADD_TO_TODO: Final = "add_to_todo"
 SERVICE_SYNC_WEEKPLAN: Final = "sync_weekplan"
 SERVICE_CREATE_BACKUP: Final = "create_backup"
 SERVICE_RESTORE_BACKUP: Final = "restore_backup"
+SERVICE_IMPORT_CATALOG_RECIPE: Final = "import_catalog_recipe"
 
 MISSING_VARIANT_LIMIT: Final = 10
 
@@ -98,3 +99,13 @@ EVENT_RECIPE_IMPORTED: Final = f"{DOMAIN}_recipe_imported"
 EVENT_RECIPE_DETECTED: Final = f"{DOMAIN}_recipe_detected"
 
 ISSUE_INITIAL_IMPORT: Final = "initial_import_failed"
+
+# Public recipe catalog used by the official Home Connect app (read-only).
+CATALOG_BASE_URL: Final = "https://eu.services.home-connect.com"
+CATALOG_WEBAPP_URL: Final = f"{CATALOG_BASE_URL}/discover-webapp"
+CATALOG_MEDIA_TYPE: Final = "application/vnd.bsh.hca.v1+json"
+CATALOG_LANGUAGE: Final = "de-DE"
+# Anonymous client id of the official app used for public catalog browsing.
+CATALOG_CLIENT_ID: Final = (
+    "9B75AC9EC512F36C84256AC47D813E2C1DD0D6520DF774B020E1E6E2EB29B1F3"
+)

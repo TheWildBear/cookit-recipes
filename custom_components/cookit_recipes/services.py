@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from .api import InvalidRecipeUrl, RecipeError, async_fetch_recipe
 from .backup import async_create_backup, async_restore_backup
+from .catalog import CatalogError, CatalogParseError, async_fetch_catalog_recipe
 from .const import (
     CATEGORIES,
     CONF_APPLIANCE,
@@ -50,6 +51,7 @@ from .const import (
     SERVICE_FIND_DUPLICATES,
     SERVICE_GET_RECIPE,
     SERVICE_GET_SHOPPING_LIST,
+    SERVICE_IMPORT_CATALOG_RECIPE,
     SERVICE_IMPORT_DATA,
     SERVICE_IMPORT_RECIPE,
     SERVICE_LIST_RECIPES,
@@ -74,6 +76,12 @@ _LOGGER = logging.getLogger(__name__)
 SCHEMA_IMPORT_RECIPE = vol.Schema(
     {
         vol.Required("url"): cv.string,
+    }
+)
+SCHEMA_IMPORT_CATALOG_RECIPE = vol.Schema(
+    {
+        vol.Required("source_id"): cv.string,
+        vol.Optional("variant_id"): cv.string,
     }
 )
 SCHEMA_GET_RECIPE = vol.Schema(
@@ -214,6 +222,54 @@ async def _async_import_recipe(call: ServiceCall) -> ServiceResponse:
         "ingredients": len(record.ingredients),
     }
 
+
+
+async def _async_import_catalog_recipe(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    entry, coordinator = get_entry_and_coordinator(hass)
+    source_id = cast(str, call.data["source_id"]).strip()
+    variant_id = cast(str | None, call.data.get("variant_id"))
+    try:
+        record = await async_fetch_catalog_recipe(
+            hass, async_get_clientsession(hass), source_id, variant_id
+        )
+    except CatalogParseError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="catalog_recipe_invalid",
+            translation_placeholders={"source_id": source_id},
+        ) from err
+    except CatalogError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="catalog_cannot_fetch",
+            translation_placeholders={"source_id": source_id},
+        ) from err
+
+    created, updated = await coordinator.async_import_recipe(record)
+    await async_notify_import(hass, entry.options, record, created=created)
+    await _async_maybe_sync_weekplan(hass, entry, coordinator)
+    async_delete_issue(hass, DOMAIN, f"{ISSUE_INITIAL_IMPORT}_{entry.entry_id}")
+    hass.bus.async_fire(
+        EVENT_RECIPE_IMPORTED,
+        {
+            "source_id": record.source_id,
+            "name": record.name,
+            "created": created,
+            "updated": updated,
+        },
+    )
+    return {
+        "source_id": record.source_id,
+        "name": record.name,
+        "created": created,
+        "updated": updated,
+        "servings": record.servings,
+        "ingredients": len(record.ingredients),
+        "steps": len(record.steps),
+        "variant_id": record.variants.get("cookit", ""),
+        "source": "catalog",
+    }
 
 async def _async_get_recipe(call: ServiceCall) -> ServiceResponse:
     _entry, coordinator = get_entry_and_coordinator(call.hass)
@@ -664,6 +720,30 @@ async def _async_refresh_recipe(call: ServiceCall) -> ServiceResponse:
     record = coordinator.store.resolve(name=name, source_id=source_id)
     if record is None:
         raise _not_found(name, source_id)
+    if record.source == "catalog":
+        try:
+            fresh = await async_fetch_catalog_recipe(
+                hass, async_get_clientsession(hass), record.source_id
+            )
+        except CatalogParseError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="catalog_recipe_invalid",
+                translation_placeholders={"source_id": record.source_id},
+            ) from err
+        except CatalogError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="catalog_cannot_fetch",
+                translation_placeholders={"source_id": record.source_id},
+            ) from err
+        await coordinator.async_import_recipe(fresh)
+        return {
+            "updated": True,
+            "skipped": False,
+            "name": fresh.name,
+            "source_id": fresh.source_id,
+        }
     if not record.share_url:
         return {"updated": False, "skipped": True, "name": record.name}
     try:
@@ -689,15 +769,17 @@ async def _async_refresh_all(call: ServiceCall) -> ServiceResponse:
     _entry, coordinator = get_entry_and_coordinator(hass)
     updated = skipped = 0
     errors: list[str] = []
+    session = async_get_clientsession(hass)
     for record in list(coordinator.store.recipes.values()):
-        if not record.share_url:
-            skipped += 1
-            continue
         try:
-            fresh = await async_fetch_recipe(
-                async_get_clientsession(hass), record.share_url
-            )
-        except RecipeError:
+            if record.source == "catalog":
+                fresh = await async_fetch_catalog_recipe(hass, session, record.source_id)
+            elif record.share_url:
+                fresh = await async_fetch_recipe(session, record.share_url)
+            else:
+                skipped += 1
+                continue
+        except (RecipeError, CatalogError):
             errors.append(record.name)
             continue
         await coordinator.async_import_recipe(fresh)
@@ -772,6 +854,13 @@ async def async_register_services(hass: HomeAssistant) -> None:
         SERVICE_IMPORT_RECIPE,
         _async_import_recipe,
         schema=SCHEMA_IMPORT_RECIPE,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    services.async_register(
+        DOMAIN,
+        SERVICE_IMPORT_CATALOG_RECIPE,
+        _async_import_catalog_recipe,
+        schema=SCHEMA_IMPORT_CATALOG_RECIPE,
         supports_response=SupportsResponse.OPTIONAL,
     )
     services.async_register(

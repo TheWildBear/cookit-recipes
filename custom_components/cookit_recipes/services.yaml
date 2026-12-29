@@ -119,3 +119,12 @@ restore_backup:
     replace:
       selector:
         boolean:
+import_catalog_recipe:
+  fields:
+    source_id:
+      required: true
+      selector:
+        text:
+    variant_id:
+      selector:
+        text:

@@ -116,6 +116,25 @@ response_variable: imported
 Response: `source_id`, `name`, `created`, `updated`, `servings`, `ingredients`.
 Erneuter Import aktualisiert den Datensatz und behält gelernte Varianten.
 
+### `cookit_recipes.import_catalog_recipe`
+
+Importiert ein Rezept aus dem öffentlichen Home-Connect-Rezeptkatalog (anonyme,
+nur lesende Abfrage der Rezept-Web-App, inklusive Zutaten, Zubereitungsschritten,
+Nährwerten, Bild und Cookit-Varianten-ID) in die lokale Bibliothek:
+
+```yaml
+action: cookit_recipes.import_catalog_recipe
+data:
+  source_id: "cecdb6ed-dcc2-4d3c-97ae-b5fb6375ebbb"
+response_variable: imported
+```
+
+`variant_id` ist optional; ohne Angabe wird die erste Variante verwendet.
+Katalogrezepte haben `source: catalog`. `refresh_recipe`/`refresh_all`
+aktualisieren sie erneut aus dem Katalog, auch ohne Freigabelink. Die
+Rezeptdaten enthalten zusätzlich `steps`, `nutrition` und `source`; ältere
+Rezepte und Backups bleiben kompatibel.
+
 ### `cookit_recipes.get_recipe`
 
 ```yaml

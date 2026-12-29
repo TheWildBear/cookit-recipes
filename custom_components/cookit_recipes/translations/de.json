@@ -463,6 +463,20 @@
           "description": "Bibliothek vorher leeren; erstellt ein Sicherheitsbackup."
         }
       }
+    },
+    "import_catalog_recipe": {
+      "name": "Katalogrezept importieren",
+      "description": "Importiert oder aktualisiert ein Rezept aus dem öffentlichen Home-Connect-Rezeptkatalog.",
+      "fields": {
+        "source_id": {
+          "name": "Rezept-ID",
+          "description": "Source-ID des Katalogrezepts (UUID)."
+        },
+        "variant_id": {
+          "name": "Varianten-ID",
+          "description": "Optionale Varianten-ID; Standard ist die erste Variante."
+        }
+      }
     }
   },
   "exceptions": {
@@ -483,6 +497,12 @@
     },
     "invalid_data": {
       "message": "Die importierten Daten sind keine gültigen Rezeptdaten."
+    },
+    "catalog_cannot_fetch": {
+      "message": "Der Home-Connect-Rezeptkatalog konnte nicht erreicht werden."
+    },
+    "catalog_recipe_invalid": {
+      "message": "Das Rezept konnte nicht aus dem Katalog gelesen werden."
     }
   },
   "issues": {
